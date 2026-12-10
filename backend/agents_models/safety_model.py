@@ -80,16 +80,47 @@ class AccommodationsSafetyModel:
         """
         dest_key = destination.lower().strip()
         dest_lat, dest_lon = resolve_destination_coords(destination)
+        style_low = str(travel_style or "adventure").strip().lower()
+        target_max = float(max_price or 6000)
 
-        # 1. Check verified commercial catalog first (100% bookable on Booking.com)
+        # 1. Check verified commercial catalog first (respecting max_price & travel_style)
         from backend.services.booking.verified_hotels import get_verified_hotels_for_destination
         catalog = get_verified_hotels_for_destination(dest_key)
-        if catalog and catalog.get("base_camp"):
-            return self._enrich_stay_with_ml(catalog["base_camp"])
+        if catalog:
+            pool = []
+            for tier_key in ("budget_hotels", "mid_range_hotels", "luxury_hotels"):
+                for h in (catalog.get(tier_key) or []):
+                    entry = dict(h)
+                    entry.setdefault("type", "Hotel")
+                    entry.setdefault("star_rating", entry.get("rating", 4.3))
+                    entry.setdefault("safety_score", 9.2)
+                    entry.setdefault("latitude", dest_lat)
+                    entry.setdefault("longitude", dest_lon)
+                    entry.setdefault("amenities", ["Free WiFi", "24/7 Desk", "Verified Stay"])
+                    entry.setdefault("badge", "Verified Base Camp")
+                    pool.append(entry)
+            if catalog.get("base_camp"):
+                pool.append(dict(catalog["base_camp"]))
 
-        # Check specialized curated stays
+            if pool:
+                within_budget = [h for h in pool if float(h.get("price_per_night", 0) or 0) <= target_max * 1.15]
+                if within_budget:
+                    if style_low == "budget":
+                        chosen = min(within_budget, key=lambda h: (float(h.get("price_per_night", 0)), -float(h.get("safety_score", 9.0))))
+                    elif style_low == "luxury":
+                        chosen = max(within_budget, key=lambda h: (float(h.get("price_per_night", 0)), float(h.get("safety_score", 9.0))))
+                    else:
+                        # Prefer the curated base_camp if within budget, otherwise best safety/rating within max_price
+                        bc = catalog.get("base_camp")
+                        if bc and float(bc.get("price_per_night", 0) or 0) <= target_max * 1.15:
+                            chosen = dict(bc)
+                        else:
+                            chosen = max(within_budget, key=lambda h: (float(h.get("safety_score", 9.0)), float(h.get("star_rating", 4.0))))
+                    return self._enrich_stay_with_ml(chosen)
+
+        # Check specialized curated stays only when within budget tolerance
         for k, stay in DEFAULT_STAYS.items():
-            if k in dest_key:
+            if k in dest_key and float(stay.get("price_per_night", 0) or 0) <= target_max * 1.25:
                 return self._enrich_stay_with_ml(stay)
 
         # Query 150,000 accommodations dataset with strict commercial hotel filters
@@ -98,6 +129,8 @@ class AccommodationsSafetyModel:
             try:
                 import csv
                 candidates = []
+                affordable = []
+                relaxed_affordable = []
                 UNVERIFIED_TERMS = [
                     "apartment", "apartments", "flat", "flats", "homestay", "home stay",
                     "farm house", "farmhouse", "dorm", "dormitory", "pg", "paying guest",
@@ -105,6 +138,8 @@ class AccommodationsSafetyModel:
                     "oyo ", "oyo", "o.l.v", "olv", "rest inn", "sk regency", "planters court",
                     "lodge", "residency", "boarding", "guest house", "yatri niwas"
                 ]
+                min_stars = 3.0 if target_max <= 2500 else 4.0
+                min_safety = 8.0 if target_max <= 2500 else 9.0
                 with open(csv_path, "r", encoding="utf-8") as f:
                     r = csv.DictReader(f)
                     for row in r:
@@ -128,11 +163,8 @@ class AccommodationsSafetyModel:
                         except Exception:
                             continue
 
-                        if stars < 4.0 or safety < 9.0:
-                            continue
-
                         lv = str(row.get("last_verified", "")).strip() or "2026-01-15"
-                        candidates.append({
+                        item = {
                             "name": prop.title(),
                             "type": row.get("tier", "Hotel").title(),
                             "price_per_night": price,
@@ -144,23 +176,52 @@ class AccommodationsSafetyModel:
                             "amenities": ["Free High-Speed WiFi", "Hot Water", "Complimentary Breakfast", "24/7 Front Desk"],
                             "badge": "Verified Commercial Stay",
                             "last_verified": lv
-                        })
-                        if len(candidates) >= 25:
+                        }
+                        if stars >= min_stars and safety >= min_safety:
+                            candidates.append(item)
+                            if price <= target_max * 1.15:
+                                affordable.append(item)
+                        elif stars >= 3.0 and safety >= 8.0 and price <= target_max * 1.05:
+                            relaxed_affordable.append(item)
+                        if len(affordable) >= 20:
                             break
 
+                if affordable:
+                    if style_low == "budget":
+                        affordable.sort(key=lambda x: (x["price_per_night"], -x["safety_score"]))
+                    else:
+                        affordable.sort(key=lambda x: (x["safety_score"], x["star_rating"], -abs(x["price_per_night"] - target_max * 0.85)), reverse=True)
+                    return self._enrich_stay_with_ml(affordable[0])
+                if relaxed_affordable:
+                    relaxed_affordable.sort(key=lambda x: (x["safety_score"], x["star_rating"]), reverse=True)
+                    return self._enrich_stay_with_ml(relaxed_affordable[0])
                 if candidates:
-                    valid = [c for c in candidates if c["price_per_night"] <= max_price * 1.5]
-                    valid = sorted(valid or candidates, key=lambda x: (x["safety_score"], x["star_rating"]), reverse=True)
-                    best = valid[0]
-                    return self._enrich_stay_with_ml(best)
+                    # Pick cheapest available hotel instead of blowing budget on 5-star suites
+                    candidates.sort(key=lambda x: (x["price_per_night"], -x["safety_score"]))
+                    return self._enrich_stay_with_ml(candidates[0])
             except Exception as e:
                 print(f"[Agent 4] Dataset search error: {e}")
 
-        # Fallback authentic stay
+        # Cheapest verified catalog fallback if CSV had no affordable match
+        if catalog:
+            all_cat = (catalog.get("budget_hotels") or []) + (catalog.get("mid_range_hotels") or [])
+            if catalog.get("base_camp"):
+                all_cat.append(catalog["base_camp"])
+            if all_cat:
+                cheapest = dict(min(all_cat, key=lambda h: float(h.get("price_per_night", 99999) or 99999)))
+                cheapest.setdefault("type", "Hotel")
+                cheapest.setdefault("star_rating", cheapest.get("rating", 4.2))
+                cheapest.setdefault("safety_score", 9.0)
+                cheapest.setdefault("latitude", dest_lat)
+                cheapest.setdefault("longitude", dest_lon)
+                return self._enrich_stay_with_ml(cheapest)
+
+        # Fallback authentic stay scaled cleanly to max_price
+        fallback_price = min(3500, max(950, round(target_max * 0.85)))
         fallback = {
             "name": f"{destination.title()} Heritage Valley Resort",
             "type": "Eco Heritage Resort",
-            "price_per_night": 2800,
+            "price_per_night": fallback_price,
             "star_rating": 4.7,
             "safety_score": 9.5,
             "address": f"Main Valley Road, {destination.title()}, India",
