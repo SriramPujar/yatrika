@@ -57,6 +57,7 @@ def init_db() -> None:
         CREATE TABLE IF NOT EXISTS trips (
             id                   INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id              INTEGER NOT NULL,
+            source               TEXT    DEFAULT 'Bengaluru',
             destination          TEXT    NOT NULL,
             start_date           TEXT    NOT NULL,
             end_date             TEXT    NOT NULL,
@@ -86,6 +87,8 @@ def init_db() -> None:
     # Check and apply migrations for existing DBs
     cursor.execute("PRAGMA table_info(trips)")
     cols = [column[1] for column in cursor.fetchall()]
+    if "source" not in cols:
+        cursor.execute("ALTER TABLE trips ADD COLUMN source TEXT DEFAULT 'Bengaluru'")
     if "transit_mode" not in cols:
         cursor.execute("ALTER TABLE trips ADD COLUMN transit_mode TEXT DEFAULT 'car'")
     if "transit_cost" not in cols:
@@ -106,6 +109,24 @@ def init_db() -> None:
     cursor.execute("SELECT id FROM trips WHERE share_token IS NULL")
     for row in cursor.fetchall():
         cursor.execute("UPDATE trips SET share_token = ?, is_public = 0 WHERE id = ?", (secrets.token_urlsafe(16), row[0]))
+
+    # Backfill missing or default source from itinerary transit details for existing trips
+    try:
+        cursor.execute("SELECT id, itinerary_json FROM trips WHERE source IS NULL OR source = '' OR source = 'Bengaluru'")
+        for row in cursor.fetchall():
+            tid, itin_raw = row
+            if itin_raw:
+                try:
+                    itin_obj = json.loads(itin_raw)
+                    s = (itin_obj.get("transit", {}).get("source") or
+                         itin_obj.get("transit", {}).get("origin") or
+                         itin_obj.get("source"))
+                    if s and s.strip() and s.strip() != 'Bengaluru':
+                        cursor.execute("UPDATE trips SET source = ? WHERE id = ?", (s.strip(), tid))
+                except Exception:
+                    pass
+    except Exception:
+        pass
 
 
     # ── SavedTrips ────────────────────────────────────────────
@@ -158,6 +179,33 @@ def init_db() -> None:
         )
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_osrm_cache_key ON osrm_cache(cache_key)")
+
+    # ── Bookings (Payment Gateway) ───────────────────────────
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS bookings (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            booking_ref     TEXT    NOT NULL UNIQUE,
+            trip_id         INTEGER DEFAULT NULL,
+            user_id         INTEGER DEFAULT NULL,
+            item_type       TEXT    NOT NULL,
+            item_name       TEXT    NOT NULL,
+            provider        TEXT    DEFAULT 'Yatrika Direct',
+            base_amount     REAL    NOT NULL,
+            gst_amount      REAL    NOT NULL,
+            total_amount    REAL    NOT NULL,
+            currency        TEXT    DEFAULT 'INR',
+            payment_method  TEXT    NOT NULL,
+            payment_status  TEXT    DEFAULT 'confirmed',
+            transaction_ref TEXT    DEFAULT NULL,
+            customer_name   TEXT    DEFAULT NULL,
+            customer_email  TEXT    DEFAULT NULL,
+            customer_phone  TEXT    DEFAULT NULL,
+            booking_meta    TEXT    DEFAULT NULL,
+            created_at      TEXT    DEFAULT (datetime('now'))
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_bookings_ref ON bookings(booking_ref)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_bookings_trip ON bookings(trip_id)")
 
     conn.commit()
     conn.close()

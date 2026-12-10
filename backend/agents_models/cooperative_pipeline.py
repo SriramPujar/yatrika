@@ -59,22 +59,24 @@ class MultiAgentCooperativePipeline:
             destination=dest,
             stay_info=base_camp_stay,
             travelers=travelers,
-            selected_mode=transport
+            selected_mode=transport,
+            travel_date=start_date,
         )
 
-        approx_distance = 280.0
-        legs = transit_info.get("legs", [])
-        if legs:
-            approx_distance = sum(float(l.get("distance_km", 60)) for l in legs)
+        approx_distance = float(transit_info.get("distance_km") or 0.0)
+        if approx_distance <= 0 and not transit_info.get("same_place"):
+            legs = transit_info.get("legs", [])
+            approx_distance = sum(float(l.get("distance_km", 60)) for l in legs) if legs else 280.0
 
-        fare_inr = int(float(transit_info.get("estimated_fare_inr", 1250)))
+        fare_inr = int(float(transit_info.get("estimated_fare_inr", 0) or 0))
+        dur_hours = float(transit_info.get("duration_hours") or round(approx_distance / 50.0, 1))
         transit_info.update({
             "origin": source.title(),
             "destination": dest.title(),
             "estimated_fare": fare_inr,
             "direct_transit_mode": f"{transport.title()} Express Connector",
             "distance_km": round(approx_distance, 1),
-            "duration_hours": round(approx_distance / 50.0, 1),
+            "duration_hours": dur_hours,
             "description": f"Direct transit with reserved connector from {source.title()} directly to {base_camp_stay['name']}."
         })
 
@@ -94,14 +96,19 @@ class MultiAgentCooperativePipeline:
         )
 
         # ── Step 4: Agent 3 (Budget & Expense Model) ─────────────────────
-        # Predict ML expected expense and compute itemized financial allocations
-        transit_fare = float(transit_info.get("estimated_fare_inr", 1250))
+        # Predict ML expected expense and compute itemized financial allocations (transit_fare is per-traveler)
+        total_trans_val = float(transit_info.get("estimated_total_fare_inr") or 0.0)
+        per_trav_trans = (
+            total_trans_val / max(1, travelers)
+            if total_trans_val > 0
+            else float(transit_info.get("estimated_fare_inr") or 0.0)
+        )
         budget_analysis = self.agent3_budget.calculate_stay_first_budget(
             total_budget=budget,
             travelers=travelers,
             days=days,
             stay_info=base_camp_stay,
-            transit_fare=transit_fare
+            transit_fare=per_trav_trans
         )
 
         # ML model prediction comparison

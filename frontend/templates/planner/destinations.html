@@ -437,10 +437,26 @@
 <script>
 let rippleEngine = null;
 
+function _isSamePlaceDestPage(a, b) {
+  const norm = (v) => String(v || '').replace(/\s*\([^)]*\)/g, '').split(',')[0].trim().toLowerCase()
+    .replace(/^bangalore$/, 'bengaluru').replace(/^mysuru$/, 'mysore').replace(/^bombay$/, 'mumbai')
+    .replace(/^new delhi$/, 'delhi').replace(/^cochin$/, 'kochi').replace(/^hubballi$/, 'hubli')
+    .replace(/^mangaluru$/, 'mangalore').replace(/^madgaon$/, 'goa');
+  const ka = norm(a), kb = norm(b);
+  return Boolean(ka && kb && ka === kb);
+}
+
 // Direct launchpad navigation — no separate popups or modals
 function quickGo(dest, source = 'Bengaluru') {
   if (!dest) return;
-  const targetUrl = "{{ url_for('main.launchpad') }}?destination=" + encodeURIComponent(dest) + "&source=" + encodeURIComponent(source);
+  let effectiveSource = source;
+  if (effectiveSource && _isSamePlaceDestPage(dest, effectiveSource)) {
+    effectiveSource = '';
+  }
+  let targetUrl = "{{ url_for('main.launchpad') }}?destination=" + encodeURIComponent(dest);
+  if (effectiveSource) {
+    targetUrl += "&source=" + encodeURIComponent(effectiveSource);
+  }
   window.location.href = targetUrl;
 }
 window.quickGo = quickGo;

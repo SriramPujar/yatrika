@@ -13,16 +13,18 @@ def create_trip(user_id: int, data: dict) -> int:
     transit_details_str = json.dumps(transit_details) if isinstance(transit_details, (dict, list)) else str(transit_details or "")
     share_token = data.get("share_token") or secrets.token_urlsafe(16)
     is_public = 1 if data.get("is_public") else 0
+    source = data.get("source") or data.get("origin") or "Bengaluru"
 
     return execute_insert("""
         INSERT INTO trips
-            (user_id, destination, start_date, end_date, num_days, budget,
+            (user_id, source, destination, start_date, end_date, num_days, budget,
              num_travelers, travel_style, transport, transit_mode, transit_cost,
              arrival_time, transit_details_json, interests,
              special_requirements, status, share_token, is_public)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)
     """, (
         user_id,
+        source,
         data.get("destination"),
         data.get("start_date"),
         data.get("end_date"),

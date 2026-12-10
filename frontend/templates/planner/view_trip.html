@@ -501,9 +501,10 @@
 
     <!-- ══════ 1. LUXURY 2-PART BOARDING PASS EXPEDITION TICKET ══════ -->
     {% set dest_city = (trip.destination.split(',')[0]|trim) %}
-    {% set src_city = ((trip.source or 'Bengaluru').split(',')[0]|trim) %}
+    {% set raw_src = trip.source or (itinerary.get("transit", {}).get("source") if itinerary is mapping else None) or (itinerary.get("transit", {}).get("origin") if itinerary is mapping else None) or (itinerary.get("source") if itinerary is mapping else None) or 'Bengaluru' %}
+    {% set src_city = (raw_src.split(',')[0].split('(')[0]|trim) %}
     {% set dest_code = dest_city[:3]|upper %}
-    {% set src_code = src_city[:3]|upper %}
+    {% set src_code = 'UBL' if ('hubli' in src_city|lower or 'hubballi' in src_city|lower) else ('SBC' if 'bengaluru' in src_city|lower or 'bangalore' in src_city|lower else src_city[:3]|upper) %}
     {% set nights = [1, trip.num_days - 1]|max %}
     {% set trav = trip.num_travelers or 1 %}
     {% set base_stay = (itinerary.get("base_camp_stay") if itinerary is mapping else None) or (hotels.get("base_camp") if hotels is mapping else (hotels[0] if (hotels and hotels is sequence and hotels is not string and hotels|length > 0) else None)) %}
@@ -517,7 +518,12 @@
     {% set transit_dur = transit_info.get("duration_hours", 5.5) if transit_info else 5.5 %}
     {% set budget_sum = (budget.total_budget if budget and budget.total_budget else (budget.total_budget_inr if budget and budget.total_budget_inr else trip.budget)) or 25000 %}
     {% set per_person_fare = (budget_sum / trav)|round|int %}
-    {% set t_mode = (trip.transport or 'transit')|upper %}
+    {% set raw_mode = ((transit_info.get("mode") if transit_info else None) or (transit_info.get("direct_transit_mode") if transit_info else None) or trip.transport or 'transit')|upper %}
+    {% set t_mode = 'TRAIN' if ('TRAIN' in raw_mode or 'RAIL' in raw_mode) else ('BUS' if ('BUS' in raw_mode or 'KSRTC' in raw_mode) else ('FLIGHT' if ('FLIGHT' in raw_mode or 'AIR' in raw_mode) else ('CAB' if ('CAB' in raw_mode or 'CAR' in raw_mode or 'DRIVE' in raw_mode) else raw_mode))) %}
+    {% set checkin_iso = (booking_dates.checkin_iso if booking_dates and booking_dates.checkin_iso else (trip.start_date[:10] if trip.start_date else '')) %}
+    {% set checkout_iso = (booking_dates.checkout_iso if booking_dates and booking_dates.checkout_iso else (trip.end_date[:10] if trip.end_date else '')) %}
+    {% set checkin_mmt = (booking_dates.checkin_mmt if booking_dates and booking_dates.checkin_mmt else ((trip.start_date[5:7] ~ trip.start_date[8:10] ~ trip.start_date[:4]) if trip.start_date and trip.start_date|length >= 10 else '')) %}
+    {% set checkout_mmt = (booking_dates.checkout_mmt if booking_dates and booking_dates.checkout_mmt else ((trip.end_date[5:7] ~ trip.end_date[8:10] ~ trip.end_date[:4]) if trip.end_date and trip.end_date|length >= 10 else '')) %}
 
     <div class="dossier-boarding-pass shadow-2xl" id="dossierTicket">
       <!-- Left: Main Boarding Pass (72%) -->
@@ -536,28 +542,33 @@
         </div>
 
         <!-- Route Corridor -->
+        {% set is_same_corridor = (booking_links and booking_links.get('same_place')) or (src_city|lower == dest_city|lower) %}
         <div class="ticket-corridor-row">
           <div class="corridor-station origin-station">
-            <div class="station-code">{{ src_code }}</div>
-            <div class="station-city">{{ src_city }}</div>
-            <div class="station-sub"><i class="bi bi-geo-alt-fill text-turquoise me-1"></i>Origin Terminal</div>
+            <div class="station-code">{{ 'LOC' if is_same_corridor else src_code }}</div>
+            <div class="station-city">{{ dest_city if is_same_corridor else src_city }}</div>
+            <div class="station-sub"><i class="bi bi-geo-alt-fill text-turquoise me-1"></i>{{ 'Local City Base' if is_same_corridor else 'Origin Terminal' }}</div>
           </div>
 
           <div class="corridor-path-wrapper">
             <div class="corridor-duration-badge">
+              {% if is_same_corridor %}
+              <i class="bi bi-compass me-1"></i>In-City Exploration · {{ trip.num_days }} Days
+              {% else %}
               <i class="bi bi-clock-history me-1"></i>{{ transit_dur }}h Direct Transit · ~{{ transit_dist }} km
+              {% endif %}
             </div>
             <div class="corridor-flight-line">
               <div class="corridor-dot start-dot"></div>
               <div class="corridor-track"></div>
               <div class="corridor-transit-icon">
-                <i class="bi {% if 'FLIGHT' in t_mode or 'AIR' in t_mode %}bi-airplane-fill{% elif 'TRAIN' in t_mode %}bi-train-front-fill{% else %}bi-bus-front-fill{% endif %}"></i>
+                <i class="bi {% if is_same_corridor %}bi-compass-fill{% elif 'FLIGHT' in t_mode or 'AIR' in t_mode %}bi-airplane-fill{% elif 'TRAIN' in t_mode %}bi-train-front-fill{% elif 'CAR' in t_mode or 'CAB' in t_mode or 'DRIVE' in t_mode %}bi-car-front-fill{% else %}bi-bus-front-fill{% endif %}"></i>
               </div>
               <div class="corridor-track"></div>
               <div class="corridor-dot end-dot"></div>
             </div>
             <div class="corridor-mode-pill">
-              {{ transit_title }}
+              {{ 'Local City Transit' if is_same_corridor else transit_title }}
             </div>
           </div>
 
@@ -601,7 +612,7 @@
       <div class="ticket-stub-body">
         <div class="stub-header">
           <span class="stub-tag">PASSENGER STUB</span>
-          <span class="stub-class-badge">{% if 'FLIGHT' in t_mode %}ECONOMY PREMIER{% elif 'TRAIN' in t_mode %}EXECUTIVE CHAIR{% else %}DELUXE COACH{% endif %}</span>
+          <span class="stub-class-badge">{% if 'FLIGHT' in t_mode %}ECONOMY PREMIER{% elif 'TRAIN' in t_mode %}EXECUTIVE CHAIR{% elif 'CAR' in t_mode or 'CAB' in t_mode or 'DRIVE' in t_mode %}OUTSTATION CAB / DRIVE{% else %}DELUXE COACH{% endif %}</span>
         </div>
 
         <!-- Authentic SVG Vector QR Code Tile (Compact) -->
@@ -682,7 +693,7 @@
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-2xl p-2" id="bookingDropdownMenu" aria-labelledby="btnBookStaysTransit" style="min-width: 280px; border-radius: 14px; border: 1.5px solid #E2E8F0;">
               <li class="dropdown-header text-uppercase fw-bold text-muted small px-3 py-1">Hotels &amp; Stays</li>
-              {% for h_link in (booking_links.hotels if booking_links else []) %}
+              {% for h_link in (booking_links.hotels if booking_links else [])[:3] %}
               <li>
                 <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ h_link.url }}" target="_blank" rel="noopener noreferrer">
                   <span><i class="bi {{ h_link.icon }} me-2 text-primary"></i>{{ h_link.name }}</span>
@@ -690,26 +701,73 @@
                 </a>
               </li>
               {% endfor %}
-              <li><hr class="dropdown-divider my-1"></li>
-              <li class="dropdown-header text-uppercase fw-bold text-muted small px-3 py-1">Trains</li>
-              {% for t_link in (booking_links.trains if booking_links else []) %}
-              <li>
-                <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ t_link.url }}" target="_blank" rel="noopener noreferrer">
-                  <span><i class="bi {{ t_link.icon }} me-2 text-success"></i>{{ t_link.name }}</span>
-                  <span class="badge bg-light text-dark border extra-small">{{ t_link.badge }}</span>
-                </a>
-              </li>
-              {% endfor %}
-              <li><hr class="dropdown-divider my-1"></li>
-              <li class="dropdown-header text-uppercase fw-bold text-muted small px-3 py-1">Buses</li>
-              {% for b_link in (booking_links.buses if booking_links else []) %}
-              <li>
-                <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ b_link.url }}" target="_blank" rel="noopener noreferrer">
-                  <span><i class="bi {{ b_link.icon }} me-2 text-danger"></i>{{ b_link.name }}</span>
-                  <span class="badge bg-light text-dark border extra-small">{{ b_link.badge }}</span>
-                </a>
-              </li>
-              {% endfor %}
+              {% if not (booking_links and booking_links.get('same_place')) %}
+              {% if 'TRAIN' in t_mode or 'RAIL' in t_mode %}
+                {% if booking_links and booking_links.trains %}
+                <li><hr class="dropdown-divider my-1"></li>
+                <li class="dropdown-header text-uppercase fw-bold text-muted small px-3 py-1">Trains (Confirmed Transit)</li>
+                {% for t_link in booking_links.trains %}
+                <li>
+                  <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ t_link.url }}" target="_blank" rel="noopener noreferrer">
+                    <span><i class="bi {{ t_link.icon }} me-2 text-success"></i>{{ t_link.name }}</span>
+                    <span class="badge bg-light text-dark border extra-small">{{ t_link.badge }}</span>
+                  </a>
+                </li>
+                {% endfor %}
+                {% endif %}
+              {% elif 'BUS' in t_mode or 'KSRTC' in t_mode %}
+                {% if booking_links and booking_links.buses %}
+                <li><hr class="dropdown-divider my-1"></li>
+                <li class="dropdown-header text-uppercase fw-bold text-muted small px-3 py-1">Buses (Confirmed Transit)</li>
+                {% for b_link in booking_links.buses %}
+                <li>
+                  <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ b_link.url }}" target="_blank" rel="noopener noreferrer">
+                    <span><i class="bi {{ b_link.icon }} me-2 text-danger"></i>{{ b_link.name }}</span>
+                    <span class="badge bg-light text-dark border extra-small">{{ b_link.badge }}</span>
+                  </a>
+                </li>
+                {% endfor %}
+                {% endif %}
+              {% elif 'FLIGHT' in t_mode or 'AIR' in t_mode %}
+                {% if booking_links and booking_links.flights %}
+                <li><hr class="dropdown-divider my-1"></li>
+                <li class="dropdown-header text-uppercase fw-bold text-muted small px-3 py-1">Flights (Confirmed Transit)</li>
+                {% for f_link in booking_links.flights %}
+                <li>
+                  <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ f_link.url }}" target="_blank" rel="noopener noreferrer">
+                    <span><i class="bi {{ f_link.icon }} me-2 text-info"></i>{{ f_link.name }}</span>
+                    <span class="badge bg-light text-dark border extra-small">{{ f_link.badge }}</span>
+                  </a>
+                </li>
+                {% endfor %}
+                {% endif %}
+              {% else %}
+                {% if booking_links and booking_links.cabs %}
+                <li><hr class="dropdown-divider my-1"></li>
+                <li class="dropdown-header text-uppercase fw-bold text-muted small px-3 py-1">Outstation Cabs &amp; Driving Route</li>
+                {% for c_link in booking_links.cabs %}
+                <li>
+                  <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ c_link.url }}" target="_blank" rel="noopener noreferrer">
+                    <span><i class="bi {{ c_link.icon }} me-2 text-primary"></i>{{ c_link.name }}</span>
+                    <span class="badge bg-light text-dark border extra-small">{{ c_link.badge }}</span>
+                  </a>
+                </li>
+                {% endfor %}
+                {% endif %}
+              {% if booking_links and booking_links.intermediate and booking_links.intermediate.needed and booking_links.intermediate.links %}
+                <li><hr class="dropdown-divider my-1"></li>
+                <li class="dropdown-header text-uppercase fw-bold text-warning-emphasis small px-3 py-1">Connecting Bus &amp; Cab Adjustment</li>
+                {% for i_link in booking_links.intermediate.links[:4] %}
+                <li>
+                  <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ i_link.url }}" target="_blank" rel="noopener noreferrer">
+                    <span><i class="bi {{ i_link.icon }} me-2 text-primary"></i>{{ i_link.name }}</span>
+                    <span class="badge bg-warning-subtle text-dark border extra-small">{{ i_link.badge }}</span>
+                  </a>
+                </li>
+                {% endfor %}
+              {% endif %}
+              {% endif %}
+              {% endif %}
             </ul>
           </div>
         </div>
@@ -740,9 +798,9 @@
           </span>
         </div>
         <div class="mt-2 pt-2 border-top d-flex gap-2 flex-wrap">
-          {% for h_link in (booking_links.hotels if booking_links else [])[:2] %}
-          <a href="{{ h_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success py-1 px-2 rounded-pill fw-semibold" style="font-size: 0.75rem;">
-            <i class="bi bi-box-arrow-up-right me-1"></i>{{ h_link.name }}
+          {% for h_link in (booking_links.hotels if booking_links else [])[:3] %}
+          <a href="{{ h_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm {% if loop.first %}btn-primary text-white fw-bold{% else %}btn-outline-primary fw-semibold{% endif %} py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
+            <i class="bi {{ h_link.icon }} me-1"></i>Book on {{ h_link.name }}
           </a>
           {% endfor %}
         </div>
@@ -750,36 +808,87 @@
 
       <!-- 2: Door-to-Door Transit -->
       <div class="bento-briefing-card card-transit">
+        {% set is_same_place = booking_links and booking_links.get('same_place') %}
         <div>
           <div class="bento-card-badge">
-            <i class="bi bi-signpost-2-fill text-primary"></i> Connected Transit
+            <i class="bi bi-signpost-2-fill text-primary"></i> {{ 'Local Exploration' if is_same_place else 'Connected Transit' }}
           </div>
           <div class="bento-card-val text-truncate">
-            {{ transit_title }}
+            {{ 'Local City Transit' if is_same_place else transit_title }}
           </div>
           <div class="bento-card-desc mb-2">
-            {{ src_city }} ➔ {{ dest_city }} · ~{{ transit_dist }} km (~{{ transit_dur }} hrs)
+            {% if is_same_place %}
+              In-city travel within {{ dest_city }} (inter-city tickets not applicable)
+            {% else %}
+              {{ src_city }} ➔ {{ dest_city }} · ~{{ transit_dist }} km (~{{ transit_dur }} hrs)
+            {% endif %}
           </div>
         </div>
+        {% if not is_same_place %}
         <div class="bento-card-footer">
           <span class="badge bg-info-subtle text-info border border-info-subtle small">Direct Corridor</span>
           <span class="fw-bold text-primary">₹{{ transit_info.get("estimated_fare", 1250) if transit_info else 1250 }}<span class="text-muted small"> / seat</span></span>
         </div>
         <div class="mt-2 pt-2 border-top d-flex gap-2 flex-wrap">
-          {% for t_link in (booking_links.trains if booking_links else [])[:1] %}
-          <a href="{{ t_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-1 px-2 rounded-pill fw-semibold" style="font-size: 0.75rem;">
-            <i class="bi bi-box-arrow-up-right me-1"></i>{{ t_link.name }}
-          </a>
-          {% endfor %}
-          {% for b_link in (booking_links.buses if booking_links else [])[:1] %}
-          <a href="{{ b_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger py-1 px-2 rounded-pill fw-semibold" style="font-size: 0.75rem;">
-            <i class="bi bi-box-arrow-up-right me-1"></i>RedBus
-          </a>
-          {% endfor %}
+          {% if 'TRAIN' in t_mode or 'RAIL' in t_mode %}
+            {% if booking_links and booking_links.trains %}
+              {% for t_link in booking_links.trains[:2] %}
+              <a href="{{ t_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success text-white fw-bold py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
+                <i class="bi {{ t_link.icon }} me-1"></i>Book Train ({{ t_link.name }})
+              </a>
+              {% endfor %}
+            {% endif %}
+          {% elif 'BUS' in t_mode or 'KSRTC' in t_mode %}
+            {% if booking_links and booking_links.buses %}
+              {% for b_link in booking_links.buses[:2] %}
+              <a href="{{ b_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger text-white fw-bold py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
+                <i class="bi {{ b_link.icon }} me-1"></i>Book Bus ({{ b_link.name }})
+              </a>
+              {% endfor %}
+            {% endif %}
+          {% elif 'FLIGHT' in t_mode or 'AIR' in t_mode %}
+            {% if booking_links and booking_links.flights %}
+              {% for f_link in booking_links.flights[:2] %}
+              <a href="{{ f_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-info text-white fw-bold py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
+                <i class="bi {{ f_link.icon }} me-1"></i>Book Flight ({{ f_link.name }})
+              </a>
+              {% endfor %}
+            {% endif %}
+          {% else %}
+            {% if booking_links and booking_links.cabs %}
+              {% for c_link in booking_links.cabs[:3] %}
+              <a href="{{ c_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm {% if 'Ola' in c_link.name %}btn-success text-white fw-bold{% elif 'Uber' in c_link.name %}btn-dark text-white fw-bold{% else %}btn-outline-primary fw-semibold{% endif %} py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
+                <i class="bi {{ c_link.icon }} me-1"></i>{{ c_link.name }}
+              </a>
+              {% endfor %}
+            {% else %}
+              <span class="extra-small text-muted">Overland driving route not applicable for this corridor.</span>
+            {% endif %}
+          {% endif %}
+          {% if booking_links and booking_links.intermediate and booking_links.intermediate.needed %}
+            <div class="w-100 mt-1 p-2 rounded-3 bg-warning-subtle border border-warning-subtle" style="font-size: 0.72rem; color: #78350F;">
+              <div class="fw-semibold mb-1"><i class="bi bi-signpost-split me-1"></i>{{ booking_links.intermediate.notice }}</div>
+              {% if booking_links.intermediate.links %}
+              <div class="d-flex gap-2 flex-wrap">
+                {% for i_link in booking_links.intermediate.links[:3] %}
+                <a href="{{ i_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-xs {% if 'Bus' in i_link.name or 'RedBus' in i_link.provider %}btn-danger text-white{% elif 'Ola' in i_link.provider %}btn-success text-white{% elif 'Uber' in i_link.provider %}btn-dark text-white{% else %}btn-outline-dark{% endif %} fw-bold py-0 px-2 rounded-pill" style="font-size: 0.7rem;">
+                  <i class="bi {{ i_link.icon }} me-1"></i>{{ i_link.name }}
+                </a>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </div>
+          {% endif %}
         </div>
+        {% else %}
+        <div class="bento-card-footer">
+          <span class="badge bg-secondary-subtle text-secondary border small">Local Metro / Cab / Auto</span>
+        </div>
+        {% endif %}
       </div>
 
       <!-- 3: Financial & Expense Estimator -->
+      {% set target_budget = (budget.target_budget_inr if budget and budget.target_budget_inr else trip.budget)|float %}
       <div class="bento-briefing-card card-budget">
         <div>
           <div class="bento-card-badge">
@@ -789,14 +898,14 @@
             ₹{{ "{:,.0f}".format(per_person_fare) }} <span class="text-muted fs-6 fw-normal">/ traveler</span>
           </div>
           <div class="bento-card-desc mb-2">
-            Group Grand Total: ₹{{ "{:,.0f}".format(budget_sum|float) }} for {{ trav }} traveler{{ 's' if trav > 1 else '' }}.
+            Estimated Trip Cost: ₹{{ "{:,.0f}".format(budget_sum|float) }} for {{ trav }} traveler{{ 's' if trav > 1 else '' }}.
           </div>
         </div>
         <div class="bento-card-footer">
-          <span class="badge bg-success-subtle text-success border border-success-subtle small">
-            ✓ Stay-First Allocation
+          <span class="badge {% if target_budget >= budget_sum|float %}bg-success-subtle text-success border-success-subtle{% else %}bg-warning-subtle text-warning border-warning-subtle{% endif %} border small">
+            {% if target_budget >= budget_sum|float %}✓ Within Target{% else %}↑ Over Target{% endif %}
           </span>
-          <span class="fw-bold text-secondary small">Target: ₹{{ "{:,.0f}".format(per_person_fare) }}</span>
+          <span class="fw-bold text-secondary small">Target Budget: ₹{{ "{:,.0f}".format(target_budget) }}</span>
         </div>
       </div>
 
@@ -835,7 +944,7 @@
       <a class="pillar-tab-btn" data-bs-toggle="pill" href="#tab-hotels">
         <i class="bi bi-house-door-fill"></i> 4. Base Camp &amp; Stays
       </a>
-      <a class="pillar-tab-btn" data-bs-toggle="pill" href="#tab-budget">
+      <a class="pillar-tab-btn" data-bs-toggle="pill" href="#tab-budget" onclick="setTimeout(() => { if (typeof window.renderBudgetCharts === 'function') window.renderBudgetCharts(); }, 80)">
         <i class="bi bi-pie-chart-fill"></i> 5. Budget &amp; Expenses
       </a>
       <a class="pillar-tab-btn" data-bs-toggle="pill" href="#tab-packing">
@@ -877,32 +986,13 @@
                 </div>
               </div>
 
-              <!-- Actionable Booking Deep Links Row -->
-              <div class="p-3 rounded-3" style="background: #F8FAFC; border: 1.5px solid #E2E8F0;">
-                <div class="extra-small fw-bold text-muted text-uppercase mb-2">Direct Provider Booking (Dates &amp; Destination Prefilled):</div>
-                <div class="d-flex flex-wrap gap-2">
-                  {% for h_link in (booking_links.hotels if booking_links else []) %}
-                  <a href="{{ h_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-1 px-3 rounded-pill fw-semibold text-decoration-none">
-                    <i class="bi {{ h_link.icon }} me-1"></i>{{ h_link.name }}
-                  </a>
-                  {% endfor %}
-                  {% for t_link in (booking_links.trains if booking_links else []) %}
-                  <a href="{{ t_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success py-1 px-3 rounded-pill fw-semibold text-decoration-none">
-                    <i class="bi {{ t_link.icon }} me-1"></i>{{ t_link.name }}
-                  </a>
-                  {% endfor %}
-                  {% for b_link in (booking_links.buses if booking_links else []) %}
-                  <a href="{{ b_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger py-1 px-3 rounded-pill fw-semibold text-decoration-none">
-                    <i class="bi {{ b_link.icon }} me-1"></i>{{ b_link.name }}
-                  </a>
-                  {% endfor %}
-                  {% if not is_shared %}
-                  <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-3 rounded-pill fw-semibold" onclick="window.location.href='{{ url_for('planner.export_ics', trip_id=trip.id) }}'" title="Export to Apple Calendar, Google Calendar, Outlook (.ics)">
-                    <i class="bi bi-calendar-event me-1 text-primary"></i>Export Calendar (.ics)
-                  </button>
-                  {% endif %}
-                </div>
+              {% if not is_shared %}
+              <div class="d-flex flex-wrap gap-2 align-items-center pt-2 border-top">
+                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-3 rounded-pill fw-semibold" onclick="window.location.href='{{ url_for('planner.export_ics', trip_id=trip.id) }}'" title="Export to Apple Calendar, Google Calendar, Outlook (.ics)">
+                  <i class="bi bi-calendar-event me-1 text-primary"></i>Export Calendar (.ics)
+                </button>
               </div>
+              {% endif %}
             </div>
 
             <!-- Day-by-Day Loop Briefing -->
@@ -1493,7 +1583,14 @@
                 <i class="bi bi-house-check me-1"></i> Locked Base Camp Anchor
               </span>
               <h3 class="fw-bold mb-1" style="color: #0F172A;">{{ base_stay.name }}</h3>
-              <div class="small" style="color: #64748B;"><i class="bi bi-geo-alt me-1 text-turquoise"></i>{{ base_stay.address }}</div>
+              <div class="small d-flex align-items-center flex-wrap gap-2" style="color: #64748B;">
+                <span><i class="bi bi-geo-alt me-1 text-turquoise"></i>{{ base_stay.address }}</span>
+                <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2 py-0 extra-small fw-semibold"
+                        onclick="window.focusActivityOnMap('stay_base', '{{ base_stay.name|escape }}', {{ base_stay.latitude or base_stay.lat or 'null' }}, {{ base_stay.longitude or base_stay.lon or 'null' }})"
+                        title="Focus on Map">
+                  <i class="bi bi-map-fill me-1"></i>View on Map
+                </button>
+              </div>
             </div>
             <div class="text-end">
               <div class="fs-4 fw-extrabold text-turquoise">₹{{ base_stay.price_per_night or 2800 }}</div>
@@ -1510,8 +1607,8 @@
           {% endif %}
           <div class="d-flex gap-2 flex-wrap mt-3 pt-2 border-top align-items-center">
             <span class="small fw-bold text-muted me-1"><i class="bi bi-box-arrow-up-right me-1"></i>Book Direct:</span>
-            {% for h_link in (booking_links.hotels if booking_links else []) %}
-            <a href="{{ h_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold">
+            {% for h_link in (booking_links.hotels if booking_links else [])[:3] %}
+            <a href="{{ h_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm {% if loop.first %}btn-primary text-white fw-bold{% else %}btn-outline-primary fw-semibold{% endif %} rounded-pill px-3 py-1">
               <i class="bi {{ h_link.icon }} me-1"></i>{{ h_link.provider }}
             </a>
             {% endfor %}
@@ -1540,7 +1637,26 @@
               <div class="extra-small mb-2 text-truncate" style="color: #64748B;">{{ h.address or h.distance_from_center or trip.destination }}</div>
               <div class="mt-auto d-flex justify-content-between align-items-center pt-2 border-top" style="border-color: #E2E8F0 !important;">
                 <span class="text-warning small">⭐ {{ h.rating or h.star_rating or 4.5 }}</span>
-                <span class="badge extra-small fw-semibold" style="background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1;">{{ h.badge or 'Verified' }}</span>
+                {% set h_providers = (h.booking_links.providers if (h.booking_links and h.booking_links.providers) else None) %}
+                <div class="d-flex gap-1 align-items-center flex-wrap">
+                  {% if h_providers %}
+                    {% for p in h_providers %}
+                    <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer"
+                       class="btn btn-sm {% if p.provider == 'Booking.com' %}btn-primary text-white fw-bold{% elif p.provider == 'Google Hotels' %}btn-outline-primary fw-semibold{% else %}btn-outline-secondary fw-semibold{% endif %} rounded-pill px-2 py-1 extra-small text-decoration-none"
+                       title="{{ p.label }}">
+                      <i class="bi {{ p.icon }} me-1"></i>{{ p.provider }}
+                    </a>
+                    {% endfor %}
+                  {% else %}
+                    {% set h_google = (h.booking_links.google_hotels if (h.booking_links and h.booking_links.google_hotels) else ('https://www.google.com/travel/search?q=' ~ ((h.name ~ ', ' ~ dest_city)|urlencode) ~ ('&dates=' ~ checkin_iso ~ ',' ~ checkout_iso if checkin_iso and checkout_iso else ''))) %}
+                    <a href="{{ h_google }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 extra-small fw-semibold text-decoration-none" title="Compare {{ h.name }} on Google Hotels">
+                      <i class="bi bi-google me-1"></i>Google Hotels
+                    </a>
+                  {% endif %}
+                  <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2 py-1 extra-small" onclick="window.focusActivityOnMap('hotel_{{ loop.index }}', '{{ h.name|escape }}', {{ h.latitude or h.lat or 'null' }}, {{ h.longitude or h.lon or 'null' }})" title="View on Map">
+                    <i class="bi bi-geo-alt"></i>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1561,7 +1677,9 @@
               <h4 class="dossier-section-title">
                 <i class="bi bi-pie-chart text-turquoise"></i> Budget Allocation
               </h4>
-              <canvas id="budgetPieChart" height="280"></canvas>
+              <div style="position: relative; height: 290px; width: 100%;">
+                <canvas id="budgetPieChart"></canvas>
+              </div>
             </div>
           </div>
 
@@ -1590,26 +1708,49 @@
               {% endif %}
               </div>
 
-              <div class="p-3 mt-4 rounded-4 d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: #F8FAFC; border: 1.5px solid #E2E8F0;">
+              {% set target_budget_val = (budget.target_budget_inr if budget and budget.target_budget_inr else trip.budget)|float %}
+              <div class="p-3 mt-4 rounded-4 d-flex justify-content-between align-items-center flex-wrap gap-3" style="background: #F8FAFC; border: 1.5px solid #E2E8F0;">
                 <div>
-                  <span class="extra-small" style="color: #64748B;">Total Trip Budget:</span>
+                  <span class="extra-small" style="color: #64748B;">Estimated Trip Spend:</span>
                   <div class="fs-5 fw-extrabold" id="totalBudgetSummaryVal" style="color: #0F172A;">₹{{ "{:,.0f}".format(budget_sum|float) }}</div>
                 </div>
                 <div>
                   <span class="extra-small" style="color: #64748B;">Per Traveler:</span>
-                  <div class="fs-5 fw-extrabold text-turquoise" id="perTravelerSummaryVal">₹{{ "{:,.0f}".format((budget_sum / trip.num_travelers)|float) }}</div>
+                  <div class="fs-5 fw-extrabold text-turquoise" id="perTravelerSummaryVal">₹{{ "{:,.0f}".format((budget_sum / trav)|float) }}</div>
                 </div>
-                <span class="badge bg-success-subtle text-success border border-success-subtle">
-                  Cost Verified
+                <div>
+                  <span class="extra-small" style="color: #64748B;">Your Target Budget:</span>
+                  <div class="fs-6 fw-bold text-secondary">₹{{ "{:,.0f}".format(target_budget_val) }}</div>
+                </div>
+                <span class="badge {% if target_budget_val >= budget_sum|float %}bg-success-subtle text-success border-success-subtle{% else %}bg-warning-subtle text-warning border-warning-subtle{% endif %} border">
+                  {% if target_budget_val >= budget_sum|float %}Under Target by ₹{{ "{:,.0f}".format(target_budget_val - budget_sum|float) }}{% else %}Over Target by ₹{{ "{:,.0f}".format(budget_sum|float - target_budget_val) }}{% endif %}
                 </span>
               </div>
             </div>
 
             <!-- Realized Expense Logger & Table -->
+            {% set realized_total = (expenses|sum(attribute='amount')|float) if expenses else 0.0 %}
+            {% set alloc_ref = budget_sum|float if budget_sum|float > 0 else 1.0 %}
+            {% set spent_pct = ((realized_total / alloc_ref) * 100)|round(1) %}
+            {% set remaining_est = alloc_ref - realized_total %}
             <div class="dossier-section-card mt-4">
-              <h4 class="dossier-section-title">
-                <i class="bi bi-receipt text-turquoise"></i> Realized Expenses Log
-              </h4>
+              <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <h4 class="dossier-section-title mb-0">
+                  <i class="bi bi-receipt text-turquoise"></i> Realized Expenses Log
+                </h4>
+                <span class="badge {% if remaining_est >= 0 %}bg-success-subtle text-success border-success-subtle{% else %}bg-danger-subtle text-danger border-danger-subtle{% endif %} border extra-small px-2 py-1">
+                  {% if remaining_est >= 0 %}Remaining: ₹{{ "{:,.0f}".format(remaining_est) }}{% else %}Over Estimate: ₹{{ "{:,.0f}".format(-remaining_est) }}{% endif %} ({{ spent_pct }}% used)
+                </span>
+              </div>
+              <div class="mb-3">
+                <div class="d-flex justify-content-between extra-small text-muted mb-1">
+                  <span>Spent: <strong class="text-dark">₹{{ "{:,.0f}".format(realized_total) }}</strong></span>
+                  <span>Estimated Spend: <strong class="text-dark">₹{{ "{:,.0f}".format(alloc_ref) }}</strong></span>
+                </div>
+                <div class="progress" style="height: 7px; border-radius: 999px; background: #E2E8F0;">
+                  <div class="progress-bar {% if spent_pct > 100 %}bg-danger{% elif spent_pct > 80 %}bg-warning{% else %}bg-turquoise{% endif %}" style="width: {{ [spent_pct, 100]|min }}%;"></div>
+                </div>
+              </div>
               {% if not is_shared %}
               <form method="POST" action="{{ url_for('planner.add_expense_route', trip_id=trip.id) }}" class="mb-4">
                 <div class="row g-2 align-items-end">
@@ -1623,7 +1764,7 @@
                   </div>
                   <div class="col-md-3">
                     <label class="form-label extra-small" style="color: #475569;">Amount (₹)</label>
-                    <input type="number" name="amount" class="form-control form-control-sm bg-white text-dark border" placeholder="₹ Amount" required>
+                    <input type="number" step="0.01" min="1" name="amount" class="form-control form-control-sm bg-white text-dark border" placeholder="₹ Amount" required>
                   </div>
                   <div class="col-md-3">
                     <label class="form-label extra-small" style="color: #475569;">Description</label>
@@ -1640,7 +1781,7 @@
               <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0" style="color: #1E293B;">
                   <thead class="extra-small" style="color: #64748B; border-bottom: 2px solid #E2E8F0;">
-                    <tr><th>Date</th><th>Category</th><th>Note</th><th class="text-end">Amount</th></tr>
+                    <tr><th>Date</th><th>Category</th><th>Note</th><th class="text-end">Amount</th>{% if not is_shared %}<th class="text-end"></th>{% endif %}</tr>
                   </thead>
                   <tbody>
                     {% for e in expenses %}
@@ -1649,16 +1790,28 @@
                       <td><span class="badge extra-small fw-semibold" style="background: #F1F5F9; color: #0284C7; border: 1px solid #CBD5E1;">{{ e.category|title }}</span></td>
                       <td class="small" style="color: #334155;">{{ e.description or '—' }}</td>
                       <td class="text-end fw-bold" style="color: #0F172A;">₹{{ "%.2f"|format(e.amount) }}</td>
+                      {% if not is_shared %}
+                      <td class="text-end">
+                        <form method="POST" action="{{ url_for('planner.delete_expense_route', trip_id=trip.id, expense_id=e.id) }}" class="d-inline">
+                          <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2 extra-small" title="Delete expense">
+                            <i class="bi bi-trash"></i>
+                          </button>
+                        </form>
+                      </td>
+                      {% endif %}
                     </tr>
                     {% endfor %}
                     <tr style="border-top: 2px solid #CBD5E1;">
                       <td colspan="3" class="fw-bold" style="color: #0F172A;">Total Spent:</td>
-                      <td class="text-end fw-extrabold text-turquoise">₹{{ "%.2f"|format(expenses|sum(attribute='amount')) }}</td>
+                      <td class="text-end fw-extrabold text-turquoise">₹{{ "%.2f"|format(realized_total) }}</td>
+                      {% if not is_shared %}<td></td>{% endif %}
                     </tr>
                   </tbody>
                 </table>
               </div>
-              <canvas id="expenseChart" height="180" class="mt-3"></canvas>
+              <div style="position: relative; height: 210px; width: 100%;" class="mt-3">
+                <canvas id="expenseChart"></canvas>
+              </div>
               {% else %}
                 <p class="small mb-0 py-2" style="color: #64748B;">No expenses logged yet. Add your first spend above!</p>
               {% endif %}
@@ -1915,11 +2068,22 @@ const EXP_LABELS = [];
 const EXP_DATA = [];
 {% endif %}
 
-// Tab scroll snap handler: scrolls page up to tabs bar, then cards scroll internally
+// Tab scroll snap handler + ?tab=budget deep link auto-activation
 document.addEventListener("DOMContentLoaded", () => {
   const tabsBar = document.getElementById("itineraryTabs");
   const tabContent = document.getElementById("itineraryTabContent");
   if (!tabsBar) return;
+
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get("tab") === "budget") {
+    const budgetTabTrigger = tabsBar.querySelector('a[href="#tab-budget"]');
+    if (budgetTabTrigger && typeof bootstrap !== "undefined") {
+      new bootstrap.Tab(budgetTabTrigger).show();
+      setTimeout(() => {
+        if (typeof window.renderBudgetCharts === "function") window.renderBudgetCharts();
+      }, 80);
+    }
+  }
 
   tabsBar.querySelectorAll(".pillar-tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1956,7 +2120,49 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+  // Direct Booking Deep-Link Engine (Opens real travel providers with prefilled params)
+  window.openTripDirectBookingHub = function(itemType) {
+    const tripDest = {{ trip.destination|tojson if trip.destination else '""' }};
+    const tripStay = {{ (stay_name or 'Curated Sanctuary')|tojson }};
+    const tripSrc = {{ (src_city or 'Bengaluru')|tojson }};
+    if (itemType === 'hotel') {
+      const hotelUrl = {{ (booking_links.hotels[0].url if booking_links and booking_links.hotels else '""')|tojson }} || `https://www.google.com/travel/search?q=${encodeURIComponent(tripStay + ', ' + tripDest)}`;
+      window.open(hotelUrl, '_blank', 'noopener,noreferrer');
+    } else if (itemType === 'transit') {
+      {% set t_mode_upper = (trip.transport or 'train')|upper %}
+      {% if 'TRAIN' in t_mode_upper or 'RAIL' in t_mode_upper %}
+      let transitUrl = {{ (booking_links.trains[0].url if booking_links and booking_links.trains else '""')|tojson }};
+      {% elif 'BUS' in t_mode_upper or 'KSRTC' in t_mode_upper %}
+      let transitUrl = {{ (booking_links.buses[0].url if booking_links and booking_links.buses else '""')|tojson }};
+      {% elif 'FLIGHT' in t_mode_upper or 'AIR' in t_mode_upper %}
+      let transitUrl = {{ (booking_links.flights[0].url if booking_links and booking_links.flights else '""')|tojson }};
+      {% else %}
+      let transitUrl = {{ (booking_links.cabs[0].url if booking_links and booking_links.cabs else '""')|tojson }};
+      {% endif %}
+      if (!transitUrl) {
+        transitUrl = {{ (booking_links.intermediate.links[0].url if booking_links and booking_links.intermediate and booking_links.intermediate.links else '""')|tojson }};
+      }
+      if (transitUrl) {
+        window.open(transitUrl, '_blank', 'noopener,noreferrer');
+      }
+    } else {
+      const defaultUrl = {{ (booking_links.hotels[0].url if booking_links and booking_links.hotels else '""')|tojson }} || `https://www.google.com/travel/search?q=${encodeURIComponent(tripStay + ', ' + tripDest)}`;
+      window.open(defaultUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  window.bookSpecificHotelInTrip = function(hotelName, pricePerNight, verifiedUrl) {
+    const tripDest = {{ trip.destination|tojson if trip.destination else '""' }};
+    const sIso = {{ (booking_dates.checkin_iso if booking_dates and booking_dates.checkin_iso else '')|tojson }};
+    const eIso = {{ (booking_dates.checkout_iso if booking_dates and booking_dates.checkout_iso else '')|tojson }};
+    let targetUrl = verifiedUrl || `https://www.google.com/travel/search?q=${encodeURIComponent(hotelName + ', ' + tripDest)}`;
+    if (!verifiedUrl && sIso && eIso) {
+      targetUrl += `&dates=${sIso},${eIso}`;
+    }
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  };
 });
 </script>
-<script src="{{ url_for('static', filename='js/trip_view.js') }}?v=1.3"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/trip_view.js') }}?v=1.4"></script>
 {% endblock %}

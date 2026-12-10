@@ -204,7 +204,13 @@ class InterCityTransitAgent:
         # 2. Multi-Criteria Reasoning Optimization Core
         reasoning = self.evaluate_multi_criteria_reasoning(all_options, total_budget, travelers, travel_style)
 
-        chosen_key = selected_mode.lower() if selected_mode.lower() in all_options else reasoning["recommended_mode"]
+        mode_low = (selected_mode or "").strip().lower()
+        mode_alias = {
+            "cab": "car", "taxi": "car", "drive": "car", "driving": "car",
+            "rail": "train", "ksrtc": "bus", "coach": "bus", "air": "flight", "plane": "flight"
+        }
+        norm_key = mode_alias.get(mode_low, mode_low)
+        chosen_key = norm_key if norm_key in all_options else reasoning["recommended_mode"]
         chosen = all_options[chosen_key]
 
         # 3. Day 1 Timeline Auto-Lock Logic

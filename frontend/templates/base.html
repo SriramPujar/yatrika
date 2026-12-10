@@ -63,17 +63,27 @@
             <i class="bi bi-compass me-1 text-turquoise"></i>Explore Destinations
           </a>
         </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.stay_manager_view' %}active fw-bold text-navy{% endif %}" href="{{ url_for('main.stay_manager_view') }}" title="Work & Business Stay Manager">
+            <i class="bi bi-briefcase me-1 text-coral"></i>Stay Manager
+          </a>
+        </li>
         {% endif %}
 
         {% if session.get('user_id') %}
           <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('main.launchpad') }}">
+            <a class="nav-link {% if request.endpoint == 'main.launchpad' %}active fw-bold text-turquoise{% endif %}" href="{{ url_for('main.launchpad') }}">
               <i class="bi bi-rocket-takeoff me-1 text-turquoise"></i>Launchpad
             </a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('main.dashboard') }}">
+            <a class="nav-link {% if request.endpoint == 'main.dashboard' %}active fw-bold text-navy{% endif %}" href="{{ url_for('main.dashboard') }}">
               <i class="bi bi-grid me-1 text-muted"></i>Dashboard
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'main.stay_manager_view' %}active fw-bold text-navy{% endif %}" href="{{ url_for('main.stay_manager_view') }}" title="Work & Business Stay Manager">
+              <i class="bi bi-briefcase me-1 text-coral"></i>Stay Manager
             </a>
           </li>
           <li class="nav-item ms-lg-2 dropdown">
@@ -90,6 +100,11 @@
               <li>
                 <a class="dropdown-item py-2" href="{{ url_for('main.dashboard') }}">
                   <i class="bi bi-journal-text me-2 text-muted"></i>My Trips
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item py-2" href="{{ url_for('main.stay_manager_view') }}">
+                  <i class="bi bi-briefcase me-2 text-coral"></i>Stay Manager
                 </a>
               </li>
               <li>
@@ -155,6 +170,7 @@
         <div class="d-flex gap-3 extra-small">
           <a href="{{ url_for('planner.destinations') }}" class="text-secondary text-decoration-none">Destinations</a>
           <a href="{{ url_for('main.dashboard') }}" class="text-secondary text-decoration-none">Dashboard</a>
+          <a href="https://github.com/Chandru2600/yatrika" target="_blank" rel="noopener noreferrer" class="text-secondary text-decoration-none"><i class="bi bi-github me-1"></i>GitHub</a>
           <a href="#" onclick="window.scrollTo({top:0, behavior:'smooth'}); return false;" class="text-secondary text-decoration-none">Top ↑</a>
         </div>
       </div>
@@ -209,6 +225,7 @@
                 <li><a href="{{ url_for('planner.destinations') }}" class="footer-nav-link"><i class="bi bi-compass me-1 text-turquoise"></i> Destinations</a></li>
                 <li><a href="{{ url_for('main.view_architecture') }}" class="footer-nav-link"><i class="bi bi-diagram-3 me-1 text-turquoise"></i> Architecture</a></li>
                 <li><a href="{{ url_for('main.view_workflow') }}" class="footer-nav-link"><i class="bi bi-activity me-1 text-turquoise"></i> Workflow</a></li>
+                <li><a href="https://github.com/Chandru2600/yatrika" target="_blank" rel="noopener noreferrer" class="footer-nav-link"><i class="bi bi-github me-1 text-turquoise"></i> GitHub Repository</a></li>
               </ul>
             </div>
 
@@ -278,7 +295,6 @@ document.addEventListener('click', function (e) {
   }
 });
 </script>
-
 
 {% block modals %}{% endblock %}
 {% block extra_js %}{% endblock %}

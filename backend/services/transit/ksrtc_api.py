@@ -114,14 +114,16 @@ def fetch_ksrtc_bus_fares(source: str, dest: str, dist_km: float, travelers: int
     # Derive human-friendly display name for the corporation
     corp_display = corp_key.split("_")[0]
 
-    # Build Class Tiers from State RTC data
+    # Build Class Tiers from State RTC data (with 5% GST on AC coaches + booking charge)
     classes_available = []
     for tier in rtc_tiers:
         rate = tier["rate_per_km"]
-        # Realistic ticket formula: base booking charge + rate * distance
-        fare_single = max(90, round(50 + dist_km * rate))
-        total_fare = fare_single * travelers
         code_name = tier["bus_service_tier"]
+        svc_cat = str(tier.get("service_category", "")).lower()
+        is_ac = ("ac" in svc_cat and "non-ac" not in svc_cat) or any(k in code_name.lower() for k in ("airavat", "ambaari", "volvo", "scania", "shivneri", "shivshahi", "garuda"))
+        raw_single = max(90, 45 + dist_km * rate)
+        fare_single = round(raw_single * 1.05) if is_ac else round(raw_single)
+        total_fare = fare_single * travelers
         classes_available.append({
             "code": code_name,
             "name": f"{corp_display} — {code_name}",
@@ -186,9 +188,9 @@ def fetch_ksrtc_bus_fares(source: str, dest: str, dist_km: float, travelers: int
         "amenities": ["Fast Express Service", "Frequent Stops", "Luggage Storage"]
     })
 
-    # 3. Top Private Operator (VRL Travels / SRS / Orange)
+    # 3. Top Private Operator (VRL Travels / SRS / Orange) — includes 5% AC GST
     pvt_op1 = next((p for p in pvt_tiers if "VRL" in p["corporation_name"]), pvt_tiers[0])
-    pvt_op1_fare = max(180, round(80 + dist_km * pvt_op1["rate_per_km"]))
+    pvt_op1_fare = max(250, round((65 + dist_km * pvt_op1["rate_per_km"]) * 1.05))
     dep_time_3 = "22:15"
     arr_mins_3 = (22 * 60 + 15) + int((travel_hours - 0.2) * 60)
     arr_time_3 = f"{(arr_mins_3 // 60) % 24:02d}:{arr_mins_3 % 60:02d}"
@@ -212,7 +214,7 @@ def fetch_ksrtc_bus_fares(source: str, dest: str, dist_km: float, travelers: int
 
     # 4. Eco / Electric Intercity (NueGo / Zingbus)
     pvt_op2 = next((p for p in pvt_tiers if "Zingbus" in p["corporation_name"] or "NueGo" in p["corporation_name"]), pvt_tiers[-1])
-    pvt_op2_fare = max(150, round(60 + dist_km * pvt_op2["rate_per_km"]))
+    pvt_op2_fare = max(220, round((55 + dist_km * pvt_op2["rate_per_km"]) * 1.05))
     dep_time_4 = "16:00"
     arr_mins_4 = (16 * 60) + int(travel_hours * 60)
     arr_time_4 = f"{(arr_mins_4 // 60) % 24:02d}:{arr_mins_4 % 60:02d}"
@@ -236,7 +238,7 @@ def fetch_ksrtc_bus_fares(source: str, dest: str, dist_km: float, travelers: int
 
     # 5. Premium Private Sleeper (Orange Tours / SRS Travels)
     pvt_op3 = next((p for p in pvt_tiers if "Orange" in p["corporation_name"] or "SRS" in p["corporation_name"]), pvt_tiers[1] if len(pvt_tiers) > 1 else pvt_tiers[0])
-    pvt_op3_fare = max(190, round(90 + dist_km * pvt_op3["rate_per_km"]))
+    pvt_op3_fare = max(260, round((75 + dist_km * pvt_op3["rate_per_km"]) * 1.05))
     dep_time_5 = "23:00"
     arr_mins_5 = (23 * 60) + int((travel_hours + 0.1) * 60)
     arr_time_5 = f"{(arr_mins_5 // 60) % 24:02d}:{arr_mins_5 % 60:02d}"
@@ -259,6 +261,12 @@ def fetch_ksrtc_bus_fares(source: str, dest: str, dist_km: float, travelers: int
     })
 
     min_fare = min(s["fare_per_seat"] for s in schedules)
+    has_direct_bus = bool(dst_hub.get("has_bus", True))
+    bus_notice = (
+        f"Direct Inter-City Bus Service Available to {dst_hub['bus_terminal_name']}."
+        if has_direct_bus
+        else f"Notice: Direct inter-city bus drops at nearest highway terminal ({dst_hub['bus_terminal_name']}); adjusted with local cab/shuttle for final approach."
+    )
 
     return {
         "mode": "bus",
@@ -276,7 +284,12 @@ def fetch_ksrtc_bus_fares(source: str, dest: str, dist_km: float, travelers: int
         "total_cost": total_cost,
         "class_tiers": classes_available,
         "schedules": schedules,
-        "location_notice": f"Direct Inter-City Bus Service Available to {dst_hub['bus_terminal_name']}.",
-        "has_direct_hub": True,
+        "location_notice": bus_notice,
+        "has_direct_hub": has_direct_bus,
+        "intermediate_adjustment": {
+            "needed": not has_direct_bus,
+            "fallback_only": False,
+            "notice": bus_notice
+        },
         "details_summary": f"{schedules[0]['operator']} · Arrives {dst_hub['bus_terminal_name']} @ {schedules[0]['arrival']}"
     }

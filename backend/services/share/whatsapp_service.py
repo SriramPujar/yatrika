@@ -129,6 +129,9 @@ def generate_whatsapp_summary(
     train_url = ""
     bus_url = ""
 
+    flight_url = ""
+    cab_url = ""
+
     if isinstance(booking_links, dict):
         hotels = booking_links.get("hotels", [])
         if hotels and isinstance(hotels[0], dict):
@@ -139,14 +142,38 @@ def generate_whatsapp_summary(
         buses = booking_links.get("buses", [])
         if buses and isinstance(buses[0], dict):
             bus_url = buses[0].get("url", "")
+        flights = booking_links.get("flights", [])
+        if flights and isinstance(flights[0], dict):
+            flight_url = flights[0].get("url", "")
+        cabs = booking_links.get("cabs", [])
+        if cabs and isinstance(cabs[0], dict):
+            cab_url = cabs[0].get("url", "")
 
+    t_mode = str(trip.get("transport") or trip.get("transit_mode") or "").lower()
     booking_section = ["🔗 *QUICK BOOKING:*"]
     if hotel_url:
         booking_section.append(f"🏨 Stays: {hotel_url}")
-    if train_url:
-        booking_section.append(f"🚆 Trains: {train_url}")
-    if bus_url:
-        booking_section.append(f"🚌 Buses: {bus_url}")
+    if any(m in t_mode for m in ["train", "rail"]):
+        if train_url:
+            booking_section.append(f"🚆 Trains: {train_url}")
+    elif any(m in t_mode for m in ["bus", "coach", "ksrtc"]):
+        if bus_url:
+            booking_section.append(f"🚌 Buses: {bus_url}")
+    elif any(m in t_mode for m in ["flight", "air"]):
+        if flight_url:
+            booking_section.append(f"✈️ Flights: {flight_url}")
+    elif any(m in t_mode for m in ["car", "cab", "drive"]):
+        if cab_url:
+            booking_section.append(f"🚗 Route: {cab_url}")
+    else:
+        if train_url:
+            booking_section.append(f"🚆 Trains: {train_url}")
+        if bus_url:
+            booking_section.append(f"🚌 Buses: {bus_url}")
+        if flight_url:
+            booking_section.append(f"✈️ Flights: {flight_url}")
+        if cab_url:
+            booking_section.append(f"🚗 Route: {cab_url}")
 
     if len(booking_section) > 1:
         lines.append("")

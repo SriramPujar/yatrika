@@ -562,13 +562,17 @@ function renderAttractions(attractions) {
     const fee = a.tags.fee || a.tags['charge'] || 'See local info';
     const dur = a.tags['duration'] || '1–2 hrs';
     const opening = a.tags.opening_hours || 'Check locally';
+    const mapUrl = (a.lat && a.lon) ? `https://www.google.com/maps/search/?api=1&query=${a.lat},${a.lon}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + ' ' + (typeof DEST_NAME !== 'undefined' ? DEST_NAME : ''))}`;
     return `
-      <div class="attr-mini-card">
+      <div class="attr-mini-card" onclick="window.open('${mapUrl}', '_blank', 'noopener,noreferrer')" title="Click to view ${name} on Map" style="cursor: pointer;">
         <div class="amc-image" style="background-image:url('${img}')">
           <div class="amc-category">${icon} ${cat}</div>
         </div>
         <div class="amc-body">
-          <div class="amc-name">${name}</div>
+          <div class="d-flex justify-content-between align-items-start">
+            <div class="amc-name">${name}</div>
+            <span class="badge bg-light text-primary border extra-small ms-1"><i class="bi bi-geo-alt-fill"></i> Map</span>
+          </div>
           <div class="amc-meta">
             <span>⏱ ${dur}</span>
             <span>🎟 ${fee}</span>
@@ -578,6 +582,12 @@ function renderAttractions(attractions) {
       </div>
     `;
   }).join('');
+}
+
+function bookDestinationHotel(hName) {
+  const dest = (typeof DEST_NAME !== 'undefined' && DEST_NAME) ? DEST_NAME : '';
+  const bcomUrl = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent((hName ? hName + ', ' : '') + dest)}&group_adults=2&no_rooms=1`;
+  window.open(bcomUrl, '_blank', 'noopener,noreferrer');
 }
 
 function renderHotels(hotels) {
@@ -617,7 +627,12 @@ function renderHotels(hotels) {
                   <div class="htc-name">${name}</div>
                   <div class="htc-stars">${stars ? '★'.repeat(stars) + '☆'.repeat(Math.max(0,5-stars)) : type}</div>
                 </div>
-                <div>${website ? `<a href="${website}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" style="font-size:.72rem;">🌐 Website</a>` : ''}</div>
+                <div class="d-flex gap-1">
+                  ${website ? `<a href="${website}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" style="font-size:.72rem;">🌐 Website</a>` : ''}
+                  <a href="https://www.booking.com/searchresults.html?ss=${encodeURIComponent(name + ', ' + (typeof DEST_NAME !== 'undefined' ? DEST_NAME : ''))}&group_adults=2&no_rooms=1" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary text-white" style="font-size:.72rem;" title="Book on Booking.com (Default & Verified)"><i class="bi bi-building me-1"></i>Booking.com</a>
+                  <a href="https://www.google.com/travel/search?q=${encodeURIComponent(name + ' ' + (typeof DEST_NAME !== 'undefined' ? DEST_NAME : ''))}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary" style="font-size:.72rem;" title="Compare on Google Hotels"><i class="bi bi-google me-1"></i>Google Hotels</a>
+                  <a href="https://www.makemytrip.com/hotels/hotel-listing/?city=${encodeURIComponent(typeof DEST_NAME !== 'undefined' ? DEST_NAME : '')}&country=IN&searchText=${encodeURIComponent(name + ', ' + (typeof DEST_NAME !== 'undefined' ? DEST_NAME : ''))}&roomStayQualifier=2e0e" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary" style="font-size:.72rem;"><i class="bi bi-box-arrow-up-right me-1"></i>MakeMyTrip</a>
+                </div>
               </div>
               ${addr ? `<div style="font-size:.78rem;color:#6b7280;margin-bottom:8px;">📍 ${addr}</div>` : ''}
               ${phone ? `<div style="font-size:.78rem;color:#6b7280;margin-bottom:8px;">📞 ${phone}</div>` : ''}

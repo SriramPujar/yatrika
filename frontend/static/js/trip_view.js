@@ -19,7 +19,10 @@ const State = {
   routeData: null,
   mapInstance: null,
   currentPlannerDay: 1,
-  customPoolActivities: []
+  customPoolActivities: [],
+  charts: {},
+  budgetLabels: null,
+  budgetData: null
 };
 
 // Formatting helpers
@@ -168,60 +171,151 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  /* ── Budget Pie Chart ─────────────────────────────────────────── */
-  const pieCanvas = document.getElementById("budgetPieChart");
-  if (pieCanvas && typeof BUDGET_LABELS !== "undefined" && BUDGET_LABELS.length) {
-    const palette = ["#0062FF","#6929C4","#009D9A","#198038","#B28600","#FA4D56","#FF832B"];
-    new Chart(pieCanvas, {
-      type: "doughnut",
-      data: {
-        labels:   BUDGET_LABELS.map(l => l.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase())),
-        datasets: [{
-          data:            BUDGET_DATA,
-          backgroundColor: palette,
-          borderWidth:     2,
-          borderColor:     "#fff",
-          hoverOffset:     6
-        }]
-      },
-      options: {
-        responsive: true,
-        cutout:     "60%",
-        plugins: {
-          legend: { position: "bottom", labels: { font: { size: 11 }, boxWidth: 14, padding: 10 } },
-          tooltip: { callbacks: { label: (ctx) => ` ₹${ctx.parsed.toLocaleString('en-IN')}` } }
-        }
-      }
-    });
-  }
+  /* ── Budget & Expense Charts (Hidden-Tab Safe + Live Fallback) ── */
+  window.renderBudgetCharts = function(overrideLabels, overrideData) {
+    if (Array.isArray(overrideLabels) && Array.isArray(overrideData)) {
+      State.budgetLabels = overrideLabels;
+      State.budgetData = overrideData;
+    }
 
-  /* ── Expense Chart ────────────────────────────────────────────── */
-  const expCanvas = document.getElementById("expenseChart");
-  if (expCanvas && typeof EXP_LABELS !== "undefined" && EXP_LABELS.length) {
-    const agg = {};
-    EXP_LABELS.forEach((cat, i) => {
-      agg[cat] = (agg[cat] || 0) + EXP_DATA[i];
-    });
-    new Chart(expCanvas, {
-      type: "bar",
-      data: {
-        labels:   Object.keys(agg).map(l => l.charAt(0).toUpperCase() + l.slice(1)),
-        datasets: [{
-          label:           "Spent (INR)",
-          data:             Object.values(agg),
-          backgroundColor: "#0062FF",
-          borderRadius:    6
-        }]
-      },
-      options: {
-        responsive: true,
-        plugins: { legend: { display: false } },
-        scales: {
-          y: { beginAtZero: true, ticks: { callback: v => "₹" + v } }
+    let rawLabels = State.budgetLabels;
+    let rawData = State.budgetData;
+
+    if (!Array.isArray(rawLabels) || !rawLabels.length) {
+      if (typeof BUDGET_LABELS !== "undefined" && Array.isArray(BUDGET_LABELS) && BUDGET_LABELS.length) {
+        rawLabels = BUDGET_LABELS.map(k => {
+          const bItem = (typeof BUDGET_DATA_FULL !== "undefined" && BUDGET_DATA_FULL?.breakdown?.[k]) || null;
+          return (bItem && bItem.name) ? bItem.name : k.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+        });
+        rawData = (typeof BUDGET_DATA !== "undefined" && Array.isArray(BUDGET_DATA)) ? BUDGET_DATA.map(v => Number(v) || 0) : [];
+      } else if (typeof BUDGET_DATA_FULL !== "undefined" && BUDGET_DATA_FULL?.breakdown && Object.keys(BUDGET_DATA_FULL.breakdown).length) {
+        const bd = BUDGET_DATA_FULL.breakdown;
+        rawLabels = Object.keys(bd).map(k => (bd[k] && bd[k].name) ? bd[k].name : k.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()));
+        rawData = Object.values(bd).map(v => Number(v?.amount ?? v) || 0);
+      } else {
+        const totalB = Math.max(1000, Number(typeof BUDGET !== "undefined" ? BUDGET : 25000) || 25000);
+        rawLabels = ["Accommodation", "Transportation", "Food & Dining", "Sightseeing", "Emergency Buffer"];
+        rawData = [
+          Math.round(totalB * 0.35),
+          Math.round(totalB * 0.25),
+          Math.round(totalB * 0.20),
+          Math.round(totalB * 0.12),
+          Math.round(totalB * 0.08)
+        ];
+      }
+    }
+
+    const palette = ["#0062FF", "#6929C4", "#009D9A", "#198038", "#B28600", "#FA4D56", "#FF832B"];
+
+    const pieCanvas = document.getElementById("budgetPieChart");
+    if (pieCanvas && rawLabels.length && rawData.some(v => v > 0)) {
+      if (typeof window.Chart !== "undefined") {
+        if (State.charts.budgetPie) {
+          try { State.charts.budgetPie.destroy(); } catch (e) {}
+        }
+        State.charts.budgetPie = new window.Chart(pieCanvas, {
+          type: "doughnut",
+          data: {
+            labels: rawLabels,
+            datasets: [{
+              data: rawData,
+              backgroundColor: palette,
+              borderWidth: 2,
+              borderColor: "#ffffff",
+              hoverOffset: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "60%",
+            plugins: {
+              legend: {
+                position: "bottom",
+                labels: { color: "#1E293B", font: { size: 11, weight: "600" }, boxWidth: 14, padding: 12 }
+              },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => ` ${ctx.label}: ₹${Number(ctx.parsed || 0).toLocaleString("en-IN")}`
+                }
+              }
+            }
+          }
+        });
+      } else {
+        // Pure SVG doughnut fallback if Chart.js CDN is unavailable offline
+        const parent = pieCanvas.parentElement;
+        if (parent && !parent.querySelector(".svg-budget-fallback")) {
+          pieCanvas.style.display = "none";
+          const total = rawData.reduce((s, n) => s + n, 0) || 1;
+          let acc = 0;
+          const r = 70, cx = 100, cy = 95, circ = 2 * Math.PI * r;
+          const segs = rawData.map((val, idx) => {
+            const len = (val / total) * circ;
+            const seg = `<circle r="${r}" cx="${cx}" cy="${cy}" fill="transparent" stroke="${palette[idx % palette.length]}" stroke-width="28" stroke-dasharray="${len} ${circ}" stroke-dashoffset="-${acc}"></circle>`;
+            acc += len;
+            return seg;
+          }).join("");
+          const legend = rawLabels.map((lbl, idx) =>
+            `<span class="d-inline-flex align-items-center gap-1 extra-small me-2 mb-1" style="color:#1E293B;"><span style="width:10px;height:10px;border-radius:2px;display:inline-block;background:${palette[idx % palette.length]}"></span>${lbl}</span>`
+          ).join("");
+          const fallbackDiv = document.createElement("div");
+          fallbackDiv.className = "svg-budget-fallback text-center";
+          fallbackDiv.innerHTML = `<svg width="200" height="190" viewBox="0 0 200 190">${segs}</svg><div class="mt-2 d-flex flex-wrap justify-content-center">${legend}</div>`;
+          parent.appendChild(fallbackDiv);
         }
       }
+    }
+
+    const expCanvas = document.getElementById("expenseChart");
+    if (expCanvas && typeof EXP_LABELS !== "undefined" && EXP_LABELS.length && typeof window.Chart !== "undefined") {
+      const agg = {};
+      EXP_LABELS.forEach((cat, i) => {
+        const key = String(cat || "miscellaneous").trim().toLowerCase();
+        agg[key] = (agg[key] || 0) + (Number(EXP_DATA[i]) || 0);
+      });
+      if (State.charts.expenseBar) {
+        try { State.charts.expenseBar.destroy(); } catch (e) {}
+      }
+      State.charts.expenseBar = new window.Chart(expCanvas, {
+        type: "bar",
+        data: {
+          labels: Object.keys(agg).map(l => l.charAt(0).toUpperCase() + l.slice(1)),
+          datasets: [{
+            label: "Spent (INR)",
+            data: Object.values(agg),
+            backgroundColor: ["#0062FF", "#6929C4", "#009D9A", "#198038", "#B28600", "#FA4D56"],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` Spent: ₹${Number(ctx.parsed?.y ?? 0).toLocaleString("en-IN")}`
+              }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { callback: v => "₹" + Number(v).toLocaleString("en-IN") } }
+          }
+        }
+      });
+    }
+  };
+
+  // Re-render / resize when the Budget tab becomes visible (prevents 0x0 hidden canvas bug)
+  const budgetTabTrigger = document.querySelector('a[data-bs-toggle="tab"][href="#tab-budget"], a[data-bs-toggle="pill"][href="#tab-budget"]');
+  if (budgetTabTrigger && !budgetTabTrigger._chartBound) {
+    budgetTabTrigger._chartBound = true;
+    budgetTabTrigger.addEventListener("shown.bs.tab", () => {
+      setTimeout(() => window.renderBudgetCharts(), 50);
     });
   }
+  window.renderBudgetCharts();
 
   /* ── Animate Budget Bars ──────────────────────────────────────── */
   setTimeout(() => {
@@ -468,8 +562,15 @@ window.movePlannedActivity = function(day, currentZone, idx) {
 };
 
 window.switchPlannerDay = function(dNum, btn) {
-  State.currentPlannerDay = dNum;
+  State.currentPlannerDay = parseInt(dNum);
+  State.activeRouteDay = parseInt(dNum);
   renderDayPlanner();
+  if (typeof window.renderRoute === 'function') {
+    window.renderRoute(dNum);
+  }
+  if (State.mapInstance && typeof window.drawDayRouteOnMap === 'function') {
+    window.drawDayRouteOnMap(dNum);
+  }
   if (typeof window.refreshDayMapMarkers === 'function') {
     window.refreshDayMapMarkers();
   }
@@ -611,19 +712,61 @@ window.savePlannerChangesToServer = async function(silent = false) {
 
         // 4. Update Itemized Expense Breakdown Rows
         if (result.breakdown) {
+          const catLabels = {
+            accommodation: 'Accommodation & Stays',
+            transportation: 'Transportation & Transit',
+            food_and_dining: 'Food & Dining',
+            food_dining: 'Food & Dining',
+            sightseeing_and_activities: 'Sightseeing & Activities',
+            activities_tickets: 'Sightseeing & Tickets',
+            emergency_and_buffer: 'Contingency Reserve',
+            shopping_misc: 'Contingency & Misc'
+          };
           const bdContainer = document.getElementById('itemizedBreakdownContainer');
           if (bdContainer) {
-            Object.entries(result.breakdown).forEach(([k, info]) => {
-              const row = bdContainer.querySelector(`[data-cat="${k}"]`);
-              if (row) {
-                const amtEl = row.querySelector('.cat-amount');
-                if (amtEl) amtEl.textContent = fmtINR(info.amount);
-                const pctEl = row.querySelector('.cat-pct');
-                if (pctEl) pctEl.textContent = `(${info.percentage.toFixed(1)}%)`;
-                const barEl = row.querySelector('.progress-bar');
-                if (barEl) barEl.style.width = `${info.percentage}%`;
-              }
+            bdContainer.innerHTML = Object.entries(result.breakdown).map(([k, info]) => {
+              const label = info.name || catLabels[k] || k.replace(/_/g, ' ');
+              const amt = Number(info.amount || 0);
+              const pct = Number(info.percentage || 0);
+              return `
+                <div class="mb-3" data-cat="${k}">
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-dark">${label}</span>
+                    <span class="fw-bold text-primary">
+                      <span class="cat-amount">${fmtINR(amt)}</span>
+                      <span class="text-muted fw-normal cat-pct">(${pct.toFixed(1)}%)</span>
+                    </span>
+                  </div>
+                  <div class="progress rounded-pill bg-light" style="height: 8px;">
+                    <div class="progress-bar bg-primary rounded-pill" style="width: ${pct}%"></div>
+                  </div>
+                </div>
+              `;
+            }).join('');
+          }
+          if (result.total_budget !== undefined) {
+            const totEl = document.getElementById('totalBudgetSummaryVal');
+            if (totEl) totEl.textContent = fmtINR(result.total_budget);
+            const perEl = document.getElementById('perTravelerSummaryVal');
+            if (perEl && result.per_person_budget !== undefined) {
+              perEl.textContent = `${fmtINR(result.per_person_budget)} / person`;
+            }
+            const liveEl = document.getElementById('plannerLiveBudgetValue');
+            if (liveEl) liveEl.textContent = fmtINR(result.total_budget);
+            const stubTotEl = document.getElementById('stubTotalFare');
+            if (stubTotEl) stubTotEl.textContent = fmtINR(result.total_budget);
+            const stubPerEl = document.getElementById('stubPerPersonFare');
+            if (stubPerEl && result.per_person_budget !== undefined) {
+              stubPerEl.textContent = fmtINR(result.per_person_budget);
+            }
+          }
+          if (typeof window.renderBudgetCharts === 'function') {
+            const newLabels = Object.keys(result.breakdown).map(k => {
+              const info = result.breakdown[k];
+              return (info && info.name) ? info.name : k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
             });
+            const newData = Object.values(result.breakdown).map(info => Number(info?.amount ?? info) || 0);
+            window.renderBudgetCharts(newLabels, newData);
           }
         }
       }
@@ -659,23 +802,91 @@ window.focusCardElementOnMap = function(cardEl) {
 };
 
 window.focusActivityOnMap = function(actId, actName, lat, lon) {
-  // If coordinates weren't supplied directly, attempt lookup
-  if ((lat === null || lat === undefined || !isFinite(lat)) && State.selectedAttractions) {
-    const match = State.selectedAttractions.find(a => String(a.id) === String(actId) || a.name === actName);
-    if (match && isFinite(match.lat) && isFinite(match.lon)) {
-      lat = Number(match.lat);
-      lon = Number(match.lon);
+  actName = String(actName || '').trim();
+  actId = String(actId || '').trim();
+
+  // 1. Resolve coordinates if missing, invalid, or zero
+  let parsedLat = (lat !== null && lat !== undefined && lat !== '' && isFinite(Number(lat))) ? Number(lat) : null;
+  let parsedLon = (lon !== null && lon !== undefined && lon !== '' && isFinite(Number(lon))) ? Number(lon) : null;
+
+  if (parsedLat === 0 && parsedLon === 0) {
+    parsedLat = null;
+    parsedLon = null;
+  }
+
+  // A. Search in State.selectedAttractions by id, exact name or partial name
+  if ((parsedLat === null || parsedLon === null) && State.selectedAttractions && State.selectedAttractions.length) {
+    const match = State.selectedAttractions.find(a => {
+      if (actId && String(a.id) === actId) return true;
+      if (actName && a.name && (
+        a.name.toLowerCase() === actName.toLowerCase() ||
+        a.name.toLowerCase().includes(actName.toLowerCase()) ||
+        actName.toLowerCase().includes(a.name.toLowerCase())
+      )) return true;
+      return false;
+    });
+    if (match && isFinite(Number(match.lat || match.latitude)) && isFinite(Number(match.lon || match.longitude))) {
+      parsedLat = Number(match.lat || match.latitude);
+      parsedLon = Number(match.lon || match.longitude);
     }
   }
 
-  // Handle missing coordinates gracefully
-  if (lat === null || lat === undefined || !isFinite(lat) || lon === null || lon === undefined || !isFinite(lon)) {
+  // B. Search in day routes legs for matching waypoint names
+  if ((parsedLat === null || parsedLon === null) && (State.dayRoutes || (typeof ITINERARY_DATA !== 'undefined' && ITINERARY_DATA.day_routes))) {
+    const routes = State.dayRoutes || (typeof ITINERARY_DATA !== 'undefined' ? ITINERARY_DATA.day_routes : []) || [];
+    for (const r of routes) {
+      for (const leg of (r.legs || [])) {
+        if (leg.to_name && actName && (
+          leg.to_name.toLowerCase().includes(actName.toLowerCase()) ||
+          actName.toLowerCase().includes(leg.to_name.toLowerCase())
+        ) && leg.to_coords && leg.to_coords.length >= 2) {
+          parsedLat = Number(leg.to_coords[0]);
+          parsedLon = Number(leg.to_coords[1]);
+          break;
+        }
+        if (leg.from_name && actName && (
+          leg.from_name.toLowerCase().includes(actName.toLowerCase()) ||
+          actName.toLowerCase().includes(leg.from_name.toLowerCase())
+        ) && leg.from_coords && leg.from_coords.length >= 2) {
+          parsedLat = Number(leg.from_coords[0]);
+          parsedLon = Number(leg.from_coords[1]);
+          break;
+        }
+      }
+      if (parsedLat !== null && parsedLon !== null) break;
+    }
+  }
+
+  // C. Search in Base Camp Stay or Hotels
+  if (parsedLat === null || parsedLon === null) {
+    const baseStay = State.baseCampStay || (typeof ITINERARY_DATA !== 'undefined' ? ITINERARY_DATA.base_camp_stay : null);
+    if (baseStay && (
+      !actName ||
+      actName.toLowerCase().includes('base camp') ||
+      actName.toLowerCase().includes('hotel') ||
+      actName.toLowerCase().includes('stay') ||
+      (baseStay.name && baseStay.name.toLowerCase().includes(actName.toLowerCase()))
+    )) {
+      parsedLat = Number(baseStay.latitude || baseStay.lat);
+      parsedLon = Number(baseStay.longitude || baseStay.lon);
+    }
+  }
+
+  // D. Fallback to destination centroid coordinates
+  if (parsedLat === null || parsedLon === null || (parsedLat === 0 && parsedLon === 0)) {
+    if (State.selectedAttractions && State.selectedAttractions[0]) {
+      parsedLat = Number(State.selectedAttractions[0].lat || State.selectedAttractions[0].latitude);
+      parsedLon = Number(State.selectedAttractions[0].lon || State.selectedAttractions[0].longitude);
+    }
+  }
+
+  if (parsedLat === null || parsedLon === null || !isFinite(parsedLat) || !isFinite(parsedLon)) {
     showToast(`📍 Location coordinates unavailable for "${actName || 'this activity'}"`, 'warning');
     return;
   }
 
-  // Ensure map tab is active if on another tab
-  const mapTabBtn = document.querySelector('#itineraryTabs a[href="#tab-map"]');
+  // 2. Switch to Map tab if on another tab
+  const mapTabBtn = document.querySelector('#itineraryTabs a[href="#tab-map"], #itineraryTabs [data-bs-target="#tab-map"]');
   if (mapTabBtn && !mapTabBtn.classList.contains('active')) {
     if (window.bootstrap && bootstrap.Tab) {
       bootstrap.Tab.getOrCreateInstance(mapTabBtn).show();
@@ -684,25 +895,68 @@ window.focusActivityOnMap = function(actId, actName, lat, lon) {
     }
   }
 
-  // Ensure map renders and resizes if tab was hidden
-  setTimeout(() => {
-    if (State.mapInstance) {
+  // 3. Scroll to Map smoothly so the user sees the live map
+  const mapContainer = document.getElementById('tab-map') || document.getElementById('tripMap');
+  if (mapContainer) {
+    mapContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // 4. Ensure map is initialized and fly smoothly to location
+  const doFlyAndFocus = () => {
+    if (!State.mapInstance) {
+      if (typeof window.renderMap === 'function') {
+        window.renderMap();
+      }
+    }
+
+    setTimeout(() => {
+      if (!State.mapInstance) return;
       State.mapInstance.resize();
       State.mapInstance.flyTo({
-        center: [Number(lon), Number(lat)],
+        center: [parsedLon, parsedLat],
         zoom: 15,
-        speed: 1.3,
+        speed: 1.4,
         essential: true
       });
 
-      // Find marker and open popup
+      // Find marker or dynamically create a pin
       let marker = null;
       if (State.mapMarkers) {
         if (actId && State.mapMarkers.has(String(actId))) {
           marker = State.mapMarkers.get(String(actId));
-        } else if (actName && State.mapMarkers.has(String(actName).toLowerCase().trim())) {
-          marker = State.mapMarkers.get(String(actName).toLowerCase().trim());
+        } else if (actName && State.mapMarkers.has(actName.toLowerCase().trim())) {
+          marker = State.mapMarkers.get(actName.toLowerCase().trim());
+        } else if (actName) {
+          const searchKey = actName.toLowerCase().trim();
+          for (const [k, m] of State.mapMarkers.entries()) {
+            if (k.includes(searchKey) || searchKey.includes(k)) {
+              marker = m;
+              break;
+            }
+          }
         }
+      }
+
+      // If marker doesn't exist on map, create a dynamic pin
+      if (!marker && isFinite(parsedLat) && isFinite(parsedLon)) {
+        const el = document.createElement('div');
+        el.className = 'custom-map-marker dynamic-focus-marker';
+        el.style.cssText = 'width:38px;height:38px;background:#f59e0b;color:#fff;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:1.15rem;box-shadow:0 4px 14px rgba(245,158,11,0.6);cursor:pointer;z-index:25;';
+        el.textContent = '📍';
+        const popup = new maplibregl.Popup({ offset: 18, closeButton: true }).setHTML(`
+          <div style="font-family:inherit;min-width:160px;padding:3px;">
+            <span class="badge bg-warning text-dark mb-1">Nearby Location</span>
+            <div style="font-weight:700;color:#0F172A;font-size:0.95rem;">${actName || 'Selected Location'}</div>
+          </div>
+        `);
+        marker = new maplibregl.Marker({ element: el })
+          .setLngLat([parsedLon, parsedLat])
+          .setPopup(popup)
+          .addTo(State.mapInstance);
+
+        if (!State.extraMarkers) State.extraMarkers = [];
+        State.extraMarkers.push(marker);
+        if (actName) State.mapMarkers.set(actName.toLowerCase().trim(), marker);
       }
 
       if (marker) {
@@ -713,11 +967,18 @@ window.focusActivityOnMap = function(actId, actName, lat, lon) {
         const pinEl = marker.getElement();
         if (pinEl) {
           pinEl.classList.add('map-pin-pulse');
-          setTimeout(() => pinEl.classList.remove('map-pin-pulse'), 2500);
+          setTimeout(() => pinEl.classList.remove('map-pin-pulse'), 3000);
         }
       }
-    }
-  }, 120);
+    }, 150);
+  };
+
+  if (!State.mapInstance) {
+    if (typeof window.renderMap === 'function') window.renderMap();
+    setTimeout(doFlyAndFocus, 250);
+  } else {
+    doFlyAndFocus();
+  }
 };
 
 window.highlightAndScrollToActivity = function(actId, actName) {
@@ -920,9 +1181,13 @@ function buildEventCard(e) {
 /* ── STEP 7: OSRM Route Planner & Turn-by-Turn Leg Cards ─────────── */
 window.switchRouteDay = function(dayNum) {
   State.activeRouteDay = parseInt(dayNum);
+  State.currentPlannerDay = parseInt(dayNum);
   window.renderRoute(State.activeRouteDay);
   if (State.mapInstance) {
     window.drawDayRouteOnMap(State.activeRouteDay);
+  }
+  if (typeof window.refreshDayMapMarkers === 'function') {
+    window.refreshDayMapMarkers();
   }
 };
 
@@ -932,11 +1197,11 @@ window.renderRoute = function(targetDay) {
   const cb  = document.getElementById('costBreakdown');
   if (!rt) return;
 
-  const dayRoutes = State.dayRoutes || (ITINERARY_DATA.day_routes) || (ITINERARY_DATA.itinerary && ITINERARY_DATA.itinerary.day_routes) || [];
+  const dayRoutes = State.dayRoutes || (typeof ITINERARY_DATA !== 'undefined' && ITINERARY_DATA.day_routes) || (typeof ITINERARY_DATA !== 'undefined' && ITINERARY_DATA.itinerary && ITINERARY_DATA.itinerary.day_routes) || [];
   const dayNum = targetDay || State.activeRouteDay || 1;
 
-  // Find matching route or fallback to first
-  let route = dayRoutes.find(r => parseInt(r.day || r.day_number) === dayNum) || dayRoutes[0];
+  // Find matching route by day/day_number, or by index (dayNum - 1), or fallback to first
+  let route = dayRoutes.find(r => parseInt(r.day || r.day_number) === dayNum) || dayRoutes[dayNum - 1] || dayRoutes[0];
 
   // If no pre-computed day_routes, synthesize from selectedAttractions
   if (!route) {
@@ -1095,9 +1360,9 @@ window.drawDayRouteOnMap = function(dayNum) {
   const map = State.mapInstance;
   if (!map) return;
 
-  const dayRoutes = State.dayRoutes || (ITINERARY_DATA.day_routes) || (ITINERARY_DATA.itinerary && ITINERARY_DATA.itinerary.day_routes) || [];
+  const dayRoutes = State.dayRoutes || (typeof ITINERARY_DATA !== 'undefined' && ITINERARY_DATA.day_routes) || (typeof ITINERARY_DATA !== 'undefined' && ITINERARY_DATA.itinerary && ITINERARY_DATA.itinerary.day_routes) || [];
   const targetDay = dayNum || State.activeRouteDay || 1;
-  const route = dayRoutes.find(r => parseInt(r.day || r.day_number) === targetDay) || dayRoutes[0];
+  const route = dayRoutes.find(r => parseInt(r.day || r.day_number) === targetDay) || dayRoutes[targetDay - 1] || dayRoutes[0];
 
   // Remove existing numbered markers
   if (State.routeMarkers) {
@@ -1295,9 +1560,134 @@ window.renderMap = function() {
   }
 
   map.on('load', () => {
+    const sel = State.selectedAttractions || [];
+    const bounds = new maplibregl.LngLatBounds();
+    const coordCounts = {};
+    let validCount = 0;
+
+    sel.forEach((a) => {
+      const origLat = Number(a.lat || a.latitude);
+      const origLon = Number(a.lon || a.longitude);
+
+      // Handle missing coordinates safely
+      if (!isFinite(origLat) || !isFinite(origLon) || (origLat === 0 && origLon === 0)) {
+        return;
+      }
+
+      // Handle duplicate coordinates by applying a slight offset spiral
+      const coordKey = `${origLat.toFixed(4)},${origLon.toFixed(4)}`;
+      const seenCount = coordCounts[coordKey] || 0;
+      coordCounts[coordKey] = seenCount + 1;
+
+      let plotLat = origLat;
+      let plotLon = origLon;
+      if (seenCount > 0) {
+        const angle = seenCount * 1.25;
+        const radius = 0.00035 * seenCount;
+        plotLat += Math.sin(angle) * radius;
+        plotLon += Math.cos(angle) * radius;
+      }
+
+      validCount++;
+
+      // Create interactive DOM element for marker
+      const el = document.createElement('div');
+      el.className = 'custom-map-marker';
+      el.style.cssText = `width:34px;height:34px;background:#10b981;border-radius:50%;border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;font-size:1.05rem;box-shadow:0 3px 8px rgba(0,0,0,0.3);cursor:pointer;transition:transform 0.2s ease;user-select:none;`;
+      el.textContent = a.icon || '📍';
+      el.title = `${a.name} (Click to locate in schedule)`;
+
+      // Bidirectional marker click: highlight and scroll to activity card in timeline/schedule
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.highlightAndScrollToActivity(a.id, a.name);
+      });
+
+      // Escape quotes for safe inline JS
+      const safeName = (a.name || '').replace(/'/g, "\'").replace(/"/g, '&quot;');
+      const safeCat = (a.cat || 'Sightseeing').replace(/"/g, '&quot;');
+
+      const popupHtml = `
+        <div style="font-family:inherit;min-width:180px;padding:4px 0;">
+          <div style="font-weight:700;font-size:0.95rem;color:#0F172A;line-height:1.2;margin-bottom:3px;">
+            ${a.icon || '📍'} ${a.name}
+          </div>
+          <div style="font-size:0.8rem;color:#64748B;margin-bottom:8px;">${safeCat}</div>
+          <button type="button" class="btn btn-sm btn-outline-primary w-100 py-1" style="font-size:0.75rem;font-weight:600;border-radius:6px;"
+                  onclick="window.highlightAndScrollToActivity('${a.id || ''}', '${safeName}')">
+            🔍 View in Schedule
+          </button>
+        </div>
+      `;
+
+      const marker = new maplibregl.Marker({ element: el })
+        .setLngLat([plotLon, plotLat])
+        .setPopup(new maplibregl.Popup({ offset: 18, closeButton: true }).setHTML(popupHtml))
+        .addTo(map);
+
+      // Register marker in State.mapMarkers for bidirectional lookup
+      if (a.id) {
+        State.mapMarkers.set(String(a.id), marker);
+      }
+      if (a.name) {
+        State.mapMarkers.set(String(a.name).toLowerCase().trim(), marker);
+      }
+
+      bounds.extend([plotLon, plotLat]);
+    });
+
+    if (validCount > 0 && !bounds.isEmpty()) {
+      map.fitBounds(bounds, { padding: 60, maxZoom: 14 });
+    }
+
     // Render route timeline metrics and draw OSRM polyline + numbered markers
     window.renderRoute(State.activeRouteDay || 1);
     window.drawDayRouteOnMap(State.activeRouteDay || 1);
+  });
+};
+
+/* ── STEP 10: Live Map Marker Highlight for Active Planner Day ───── */
+window.refreshDayMapMarkers = function() {
+  if (!State.mapMarkers) return;
+  const targetDay = State.activeRouteDay || State.currentPlannerDay || 1;
+  const currentDayPlan = (State.dayPlanner && (State.dayPlanner[targetDay] || State.dayPlanner[String(targetDay)])) || {};
+  const activeIds = new Set();
+  const activeNames = new Set();
+
+  ['morning', 'afternoon', 'evening', 'night'].forEach(zone => {
+    (currentDayPlan[zone] || []).forEach(act => {
+      if (act.id) activeIds.add(String(act.id));
+      if (act.name) activeNames.add(String(act.name).toLowerCase().trim());
+    });
+  });
+
+  // Also include the stops from the active day's route legs
+  const dayRoutes = State.dayRoutes || (typeof ITINERARY_DATA !== 'undefined' && ITINERARY_DATA.day_routes) || (typeof ITINERARY_DATA !== 'undefined' && ITINERARY_DATA.itinerary && ITINERARY_DATA.itinerary.day_routes) || [];
+  const route = dayRoutes.find(r => parseInt(r.day || r.day_number) === targetDay) || dayRoutes[targetDay - 1];
+  if (route && route.legs) {
+    route.legs.forEach(leg => {
+      if (leg.to_name) activeNames.add(String(leg.to_name).toLowerCase().trim());
+      if (leg.from_name) activeNames.add(String(leg.from_name).toLowerCase().trim());
+    });
+  }
+
+  State.mapMarkers.forEach((marker, key) => {
+    const el = marker.getElement();
+    if (!el) return;
+    const isDayActive = activeIds.has(key) || activeNames.has(key);
+    if (isDayActive) {
+      el.style.background = '#0d9488';
+      el.style.border = '3px solid #facc15';
+      el.style.transform = 'scale(1.18)';
+      el.style.zIndex = '12';
+      el.style.opacity = '1';
+    } else {
+      el.style.background = '#10b981';
+      el.style.border = '2px solid #fff';
+      el.style.transform = 'scale(0.85)';
+      el.style.zIndex = '1';
+      el.style.opacity = '0.55';
+    }
   });
 };
 

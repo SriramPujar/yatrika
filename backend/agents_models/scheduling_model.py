@@ -322,6 +322,8 @@ class ItinerarySchedulingModel:
             # Feed real OSRM road geometry and drive durations into day schedule
             pois_for_route = [morning_poi, afternoon_poi, evening_poi]
             day_route = build_day_route(stay_info, pois_for_route)
+            day_route["day"] = day
+            day_route["day_number"] = day
             legs = day_route.get("legs", [])
 
             leg0_dur = legs[0].get("duration_minutes", 20) if len(legs) > 0 else 20

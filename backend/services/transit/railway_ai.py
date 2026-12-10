@@ -627,28 +627,28 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
         except Exception:
             pass
 
-    # 2. Authentic IRCTC passenger fare computation formula
+    # 2. Calibrated 2026 IRCTC / ConfirmTkt passenger fare computation (includes reservation + SF + 5% AC GST)
     def calc_irctc_app_fare(code):
         c = (code or "3A").upper()
         if c in ["2S", "SECOND"]:
-            base = 65 + max(0, round((dist_km - 50) * 0.22)) + 15
-            return max(85, base)
+            base = 55 + max(0, round((dist_km - 50) * 0.24)) + 15
+            return max(75, base)
         elif c in ["SL", "SLEEPER"]:
-            base = 180 + max(0, round((dist_km - 150) * 0.44)) + 20 + 30
-            return max(210, base)
+            base = 155 + max(0, round((dist_km - 150) * 0.48)) + 20 + 30
+            return max(185, base)
         elif c in ["CC", "CHAIR CAR"]:
-            raw = 380 + max(0, round((dist_km - 150) * 0.95)) + 40 + 45
-            return max(420, round(raw * 1.05))
+            raw = 320 + max(0, round((dist_km - 150) * 1.15)) + 40 + 45
+            return max(410, round(raw * 1.05))
         elif c in ["3A", "3-TIER AC"]:
-            raw = 520 + max(0, round((dist_km - 150) * 1.25)) + 40 + 45
-            return max(560, round(raw * 1.05))
+            raw = 475 + max(0, round((dist_km - 150) * 1.12)) + 40 + 45
+            return max(530, round(raw * 1.05))
         elif c in ["2A", "2-TIER AC"]:
-            raw = 780 + max(0, round((dist_km - 150) * 1.72)) + 50 + 45
-            return max(820, round(raw * 1.05))
+            raw = 710 + max(0, round((dist_km - 150) * 1.56)) + 50 + 45
+            return max(760, round(raw * 1.05))
         elif c in ["1A", "FIRST AC", "EC"]:
-            raw = 1350 + max(0, round((dist_km - 150) * 2.75)) + 60 + 75 + 180
-            return max(1450, round(raw * 1.05))
-        return max(560, round((520 + (dist_km - 150) * 1.25 + 85) * 1.05))
+            raw = 1220 + max(0, round((dist_km - 150) * 2.55)) + 60 + 75
+            return max(1320, round(raw * 1.05))
+        return max(530, round((475 + max(0, dist_km - 150) * 1.12 + 85) * 1.05))
 
     fare_per_seat = calc_irctc_app_fare(train_class)
     transfer_cab_fee = dst_hub.get("rail_transfer_cab_cost", 0) if not dst_hub["has_railway"] else 0
@@ -725,9 +725,15 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
 
     src_station_label = f"{src_hub['nearest_station_name']} ({src_code})"
 
-    # 4. Construct Multimodal Multi-Leg Journey Chain
+    # Resolve fare matching requested train_class in selected_sched or formula
+    req_cls = (train_class or "3A").upper()
+    sched_cls_match = next(
+        (c.get("fare") for c in (selected_sched.get("classes_info") or []) if str(c.get("code", "")).upper() == req_cls),
+        None
+    )
+    selected_rail_fare = int(sched_cls_match if sched_cls_match else fare_per_seat)
     multimodal_legs = []
-    total_combined_fare = selected_sched.get("fare_per_seat", fare_per_seat)
+    total_combined_fare = selected_rail_fare
     final_arrival_time = arrival_time_str
     total_journey_duration = selected_sched.get("duration", "4h 30m")
 
@@ -801,7 +807,7 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
         }
 
         multimodal_legs = [train_leg, walk_transfer, bus_leg]
-        total_combined_fare = selected_sched.get("fare_per_seat", fare_per_seat) + conn_bus.get("fare", 115)
+        total_combined_fare = selected_rail_fare + conn_bus.get("fare", 115)
         final_arrival_time = bus_arr_str
 
         if loc_shuttle:
@@ -832,6 +838,53 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
 
     min_train_fare = min([s.get("fare_per_seat", 135) for s in schedules])
 
+    rail_dist = float(dst_hub.get("rail_dist_km") or 0)
+    rail_hrs = float(dst_hub.get("rail_transfer_hours") or 0)
+    rail_cab = int(dst_hub.get("rail_transfer_cab_cost") or 0)
+    rail_bus = (conn_bus.get("fare", 115) if conn_bus else (max(60, round(rail_dist * 1.8)) if rail_dist > 0 else 0))
+    same_rail_hub = (src_code == dst_code)
+
+    if same_rail_hub:
+        location_notice = f"Notice: {source.title()} and {dest.title()} share the {dst_hub['nearest_station_name']} railhead ({dst_code}). Adjusted with direct connecting Bus or Outstation Cab."
+        interm_adj = {
+            "needed": True,
+            "fallback_only": True,
+            "mode_fallback": "bus_or_cab",
+            "hub_name": dst_hub["nearest_station_name"],
+            "hub_code": dst_code,
+            "dist_km": round(dist_km),
+            "hours": round(dist_km / 48.0, 1),
+            "cab_cost": rail_cab or round(max(float(dist_km), 80.0) * 13.5),
+            "bus_cost": max(90, round(dist_km * 2.0)),
+            "notice": location_notice
+        }
+    elif not dst_hub["has_railway"]:
+        location_notice = f"Notice: {dest.title()} does not have a railway station. Train arrives at {dst_hub['nearest_station_name']} ({dst_code}), adjusted with {int(round(rail_dist))} km ({rail_hrs}h) connecting bus or cab."
+        interm_adj = {
+            "needed": True,
+            "fallback_only": False,
+            "mode_fallback": "railhead_transfer_bus_or_cab",
+            "hub_name": dst_hub["nearest_station_name"],
+            "hub_code": dst_code,
+            "dist_km": rail_dist,
+            "hours": rail_hrs,
+            "cab_cost": rail_cab,
+            "bus_cost": rail_bus,
+            "notice": location_notice
+        }
+    else:
+        interm_adj = {
+            "needed": False,
+            "fallback_only": False,
+            "hub_name": dst_hub["nearest_station_name"],
+            "hub_code": dst_code,
+            "dist_km": 0,
+            "hours": 0,
+            "cab_cost": 0,
+            "bus_cost": 0,
+            "notice": location_notice
+        }
+
     return {
         "mode": "train",
         "mode_title": f"Train + Connector Mode ({source_tag})",
@@ -851,6 +904,13 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
         "schedules": schedules,
         "multimodal_legs": multimodal_legs,
         "location_notice": location_notice,
-        "has_direct_hub": dst_hub["has_railway"],
+        "has_direct_hub": dst_hub["has_railway"] and not same_rail_hub,
+        "nearest_station_name": dst_hub["nearest_station_name"],
+        "nearest_station_code": dst_code,
+        "rail_dist_km": rail_dist,
+        "rail_transfer_hours": rail_hrs,
+        "rail_transfer_cab_cost": rail_cab,
+        "connecting_bus_fare": rail_bus,
+        "intermediate_adjustment": interm_adj,
         "details_summary": f"{selected_sched['train_name']} + Connecting Bus · Reaches {dest.title()} @ {final_arrival_time}"
     }

@@ -291,8 +291,8 @@
                   </div>
                   <div class="place-input-content">
                     <input type="text" name="destination" id="destinationInput" class="place-text-input fw-bold"
-                      placeholder="Type destination, e.g. Coorg, Chikmagalur, Goa, Manali, Jaipur..."
-                      value="{{ values.get('destination', 'Coorg') }}" autocomplete="off" spellcheck="false" required />
+                      placeholder="Type destination, e.g. Hampi, Coorg, Chikmagalur, Goa, Manali, Jaipur..."
+                      value="{{ values.get('destination', '') }}" autocomplete="off" spellcheck="false" required />
                   </div>
                   <button type="button" class="place-clear-btn d-none" title="Clear destination" aria-label="Clear">
                     <i class="bi bi-x-lg"></i>
@@ -305,15 +305,15 @@
               </div>
 
               <!-- Destination Quick Chips -->
-              <div class="d-flex flex-wrap gap-1 mt-2">
+              <div class="d-flex flex-wrap gap-1 mt-2" id="destQuickChips">
                 <span class="extra-small text-muted align-self-center me-1">Trending:</span>
-                <span class="chip-selectable" onclick="setDest('Coorg')">🌿 Coorg</span>
-                <span class="chip-selectable" onclick="setDest('Chikmagalur')">☕ Chikmagalur</span>
-                <span class="chip-selectable" onclick="setDest('Goa')">🏖️ Goa</span>
-                <span class="chip-selectable" onclick="setDest('Manali')">🏔️ Manali</span>
-                <span class="chip-selectable" onclick="setDest('Jaipur')">🏰 Jaipur</span>
-                <span class="chip-selectable" onclick="setDest('Munnar')">🍃 Munnar</span>
-                <span class="chip-selectable" onclick="setDest('Ooty')">🚂 Ooty</span>
+                <span class="chip-selectable" data-place="Coorg" onclick="setDest('Coorg')">🌿 Coorg</span>
+                <span class="chip-selectable" data-place="Chikmagalur" onclick="setDest('Chikmagalur')">☕ Chikmagalur</span>
+                <span class="chip-selectable" data-place="Goa" onclick="setDest('Goa')">🏖️ Goa</span>
+                <span class="chip-selectable" data-place="Manali" onclick="setDest('Manali')">🏔️ Manali</span>
+                <span class="chip-selectable" data-place="Jaipur" onclick="setDest('Jaipur')">🏰 Jaipur</span>
+                <span class="chip-selectable" data-place="Munnar" onclick="setDest('Munnar')">🍃 Munnar</span>
+                <span class="chip-selectable" data-place="Ooty" onclick="setDest('Ooty')">🚂 Ooty</span>
               </div>
 
               <!-- Weather preview badge -->
@@ -436,8 +436,8 @@
                     </div>
                     <div class="place-input-content">
                       <input type="text" name="source" id="sourceInput" class="place-text-input"
-                        placeholder="Type starting city, e.g. Bengaluru, Mumbai, Delhi..."
-                        value="{{ values.get('source', 'Bengaluru') }}" autocomplete="off" spellcheck="false" />
+                        placeholder="Type starting city, e.g. Hubli, Bengaluru, Mumbai, Delhi..."
+                        value="{{ values.get('source', '') }}" autocomplete="off" spellcheck="false" />
                     </div>
                     <button type="button" class="place-clear-btn d-none" title="Clear city" aria-label="Clear">
                       <i class="bi bi-x-lg"></i>
@@ -450,10 +450,10 @@
                 </div>
 
                 <!-- Origin Quick Chips -->
-                <div class="d-flex flex-wrap gap-1 mt-2">
+                <div class="d-flex flex-wrap gap-1 mt-2" id="originQuickChips">
                   <span class="extra-small text-muted align-self-center me-1">Quick:</span>
                   {% for c in ['Bengaluru', 'Hubballi', 'Mumbai', 'Delhi', 'Chennai', 'Hyderabad'] %}
-                  <span class="chip-selectable" onclick="setOrigin('{{ c }}')">{{ c }}</span>
+                  <span class="chip-selectable" data-place="{{ c }}" onclick="setOrigin('{{ c }}')">{{ c }}</span>
                   {% endfor %}
                 </div>
               </div>
@@ -839,9 +839,36 @@
     if (bufEl) bufEl.textContent = `₹${Math.round(t * 0.08).toLocaleString('en-IN')}`;
   }
 
+  function _ntSamePlace(a, b) {
+    if (window.YatrikaPlaceUtils && window.YatrikaPlaceUtils.isSamePlace) {
+      return window.YatrikaPlaceUtils.isSamePlace(a, b);
+    }
+    const norm = (v) => String(v || '').replace(/\s*\([^)]*\)/g, '').split(',')[0].trim().toLowerCase()
+      .replace(/^bangalore$/, 'bengaluru').replace(/^mysuru$/, 'mysore').replace(/^bombay$/, 'mumbai')
+      .replace(/^new delhi$/, 'delhi').replace(/^cochin$/, 'kochi').replace(/^hubballi$/, 'hubli');
+    const ka = norm(a), kb = norm(b);
+    return Boolean(ka && kb && ka === kb);
+  }
+
+  function syncQuickChipsMutualExclusion() {
+    const dest = (document.getElementById('destinationInput')?.value || '').trim();
+    const rawSrc = (document.getElementById('sourceInput')?.value || '').trim();
+    const effectiveSrc = rawSrc || (dest && _ntSamePlace('Bengaluru', dest) ? '' : 'Bengaluru');
+
+    document.querySelectorAll('#originQuickChips .chip-selectable[data-place]').forEach(chip => {
+      const same = Boolean(dest && _ntSamePlace(chip.dataset.place, dest));
+      chip.classList.toggle('d-none', same);
+    });
+    document.querySelectorAll('#destQuickChips .chip-selectable[data-place]').forEach(chip => {
+      const same = Boolean(effectiveSrc && _ntSamePlace(chip.dataset.place, effectiveSrc));
+      chip.classList.toggle('d-none', same);
+    });
+  }
+
   function updatePreview() {
-    const dest = document.getElementById('destinationInput')?.value || 'Coorg';
-    const source = document.getElementById('sourceInput')?.value || 'Bengaluru';
+    const dest = (document.getElementById('destinationInput')?.value || '').trim() || 'Coorg';
+    const rawSource = (document.getElementById('sourceInput')?.value || '').trim();
+    const source = rawSource || (_ntSamePlace('Bengaluru', dest) ? 'Select Origin' : 'Bengaluru');
     const travelers = document.getElementById('numTravelers')?.value || 2;
     const days = document.getElementById('numDays')?.value || 3;
 
@@ -852,6 +879,7 @@
     if (pDest) pDest.textContent = dest;
     if (pRoute) pRoute.textContent = `From ${source} ➔ ${dest}`;
     if (pDates) pDates.textContent = `${days} Days · ${travelers} Traveler${travelers > 1 ? 's' : ''}`;
+    syncQuickChipsMutualExclusion();
 
     const style = document.querySelector('input[name="travel_style"]:checked')?.value || 'adventure';
     const pStyle = document.getElementById('previewStyleTag');
@@ -945,6 +973,7 @@
         e.preventDefault();
 
         const destInput = document.getElementById('destinationInput');
+        const sourceInput = document.getElementById('sourceInput');
         const destVal = destInput ? destInput.value.trim() : '';
         if (!destVal) {
           alert('Please enter a destination (e.g. Coorg, Manali, Chikmagalur, Goa)');
@@ -952,7 +981,15 @@
           return;
         }
 
-        const sourceVal = document.getElementById('sourceInput')?.value.trim() || 'Bengaluru';
+        const rawSourceVal = sourceInput ? sourceInput.value.trim() : '';
+        const sourceVal = rawSourceVal || (_ntSamePlace('Bengaluru', destVal) ? '' : 'Bengaluru');
+        if (!sourceVal || _ntSamePlace(sourceVal, destVal)) {
+          const adv = document.getElementById('advancedOptionsCollapsible');
+          if (adv) adv.open = true;
+          alert(`Origin and destination cannot be the same place (${destVal}). Please select a different starting city.`);
+          sourceInput?.focus();
+          return;
+        }
         startInteractiveGeneration(sourceVal, destVal, form);
       });
     }

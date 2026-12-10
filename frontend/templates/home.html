@@ -563,7 +563,7 @@
 
         <!-- Quick Launch Search Box -->
         <div class="hero-search-card">
-          <form action="{{ url_for('planner.new_trip') }}" method="GET">
+          <form action="{{ url_for('planner.new_trip') }}" method="GET" id="homeHeroSearchForm">
             <div class="row g-3 align-items-end">
               <div class="col-md-5">
                 <label class="form-label-modern mb-1"><i class="bi bi-geo-alt me-1 text-muted"></i>From (Origin)</label>
@@ -1188,6 +1188,22 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 </script>
 <script>
+document.addEventListener('DOMContentLoaded', function() {
+  const heroForm = document.getElementById('homeHeroSearchForm');
+  if (heroForm) {
+    heroForm.addEventListener('submit', function(e) {
+      const srcVal = heroForm.querySelector('input[name="source"]')?.value?.trim() || '';
+      const dstVal = heroForm.querySelector('input[name="destination"]')?.value?.trim() || '';
+      const sameFn = window.YatrikaPlaceUtils?.isSamePlace;
+      if (srcVal && dstVal && sameFn && sameFn(srcVal, dstVal)) {
+        e.preventDefault();
+        alert(`Origin and destination cannot be the same place (${srcVal} to ${dstVal}). Please pick a different city.`);
+        heroForm.querySelector('input[name="destination"]')?.focus();
+      }
+    });
+  }
+});
+
 // Global click interceptor: Ensure any link to planner/new or planner/wizard checks login
 (function() {
   const IS_LOGGED_IN = {{ 'true' if (session.get('user_id') and not session.get('is_guest')) else 'false' }};

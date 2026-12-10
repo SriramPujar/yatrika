@@ -414,3 +414,229 @@ def delete_admin_user(user_id: int):
         
     delete_user(user_id)
     return jsonify({"success": True, "message": "User account successfully deleted."})
+
+
+# ── Stay Manager API Endpoints ─────────────────────────────────
+
+@api_bp.route("/stay-manager/hubs", methods=["GET", "POST"])
+def api_stay_manager_hubs():
+    """Returns curated Indian tech parks and business hub catalog."""
+    from backend.services.stay_manager import get_all_work_hubs, WORK_HUBS_CATALOG
+    return jsonify({
+        "success": True,
+        "hubs": get_all_work_hubs(),
+        "total_hubs": len(WORK_HUBS_CATALOG)
+    })
+
+
+@api_bp.route("/stay-manager/search", methods=["GET", "POST"])
+def api_stay_manager_search():
+    """
+    Builds work stay recommendations, routes, and productivity schedule.
+    Accepts GET query params or POST JSON payload.
+    """
+    if request.method == "POST":
+        data = request.get_json(silent=True) or request.form.to_dict() or {}
+    else:
+        data = request.args.to_dict() or {}
+
+    work_location = (data.get("work_location") or "Manyata Tech Park, Bengaluru").strip()
+    tier = (data.get("tier") or "smart_corporate").strip()
+    commute_pref = (data.get("commute_pref") or "short_cab").strip()
+    try:
+        num_days = int(data.get("num_days") or 3)
+    except (ValueError, TypeError):
+        num_days = 3
+    start_date = data.get("start_date")
+
+    from backend.services.stay_manager import build_work_stay_package
+    pkg = build_work_stay_package(
+        work_location=work_location,
+        tier=tier,
+        commute_pref=commute_pref,
+        num_days=num_days,
+        start_date=start_date
+    )
+    return jsonify({"success": True, "package": pkg})
+
+
+@api_bp.route("/stay-manager/commute", methods=["GET", "POST"])
+def api_stay_manager_commute():
+    """Calculates multimodal commute intelligence between stay and workplace."""
+    if request.method == "POST":
+        data = request.get_json(silent=True) or request.form.to_dict() or {}
+    else:
+        data = request.args.to_dict() or {}
+
+    from backend.services.stay_manager import calculate_commute_details, resolve_workplace
+
+    stay_data = data.get("stay") or {}
+    hub_data = data.get("work_hub") or {}
+
+    if not hub_data and data.get("work_location"):
+        hub_data = resolve_workplace(data.get("work_location"))
+
+    if not stay_data:
+        stay_lat = float(data.get("stay_lat", hub_data.get("coords", [12.9716, 77.5946])[0] + 0.005))
+        stay_lon = float(data.get("stay_lon", hub_data.get("coords", [12.9716, 77.5946])[1] + 0.005))
+        stay_data = {
+            "name": data.get("stay_name", "Corporate Stay"),
+            "coords": (stay_lat, stay_lon),
+            "address": data.get("stay_address", "Near Workplace")
+        }
+
+    commute = calculate_commute_details(stay_data, hub_data)
+    return jsonify({"success": True, "commute": commute})
+
+
+@api_bp.route("/stay-manager/schedule", methods=["GET", "POST"])
+def api_stay_manager_schedule():
+    """Generates zero-distraction workday schedule."""
+    if request.method == "POST":
+        data = request.get_json(silent=True) or request.form.to_dict() or {}
+    else:
+        data = request.args.to_dict() or {}
+
+    from backend.services.stay_manager import (
+        resolve_workplace, get_nearby_business_stays,
+        calculate_commute_details, generate_work_day_schedule
+    )
+
+    work_location = data.get("work_location", "Manyata Tech Park, Bengaluru")
+    tier = data.get("tier", "smart_corporate")
+    num_days = int(data.get("num_days", 3))
+    start_date = data.get("start_date")
+
+    hub = resolve_workplace(work_location)
+    stays = get_nearby_business_stays(hub, tier=tier, max_stays=1)
+    selected_stay = stays[0] if stays else {}
+    commute = calculate_commute_details(selected_stay, hub)
+    schedule = generate_work_day_schedule(hub, selected_stay, commute, num_days=num_days, start_date=start_date)
+
+    return jsonify({"success": True, "schedule": schedule})
+
+
+@api_bp.route("/stay-manager/trips", methods=["GET"])
+def api_stay_manager_saved_trips():
+    """Returns saved business & work trips for the authenticated user or guest."""
+    from flask import session
+    auth_header = request.headers.get("Authorization")
+    user_id = None
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header.split(" ")[1]
+        user_id = verify_auth_token(token)
+    if not user_id:
+        user_id = session.get("user_id")
+
+    if not user_id:
+        return jsonify({"success": True, "trips": []})
+
+    from backend.services.stay_manager import get_saved_work_trips
+    trips = get_saved_work_trips(user_id)
+    return jsonify({"success": True, "trips": trips})
+
+
+@api_bp.route("/stay-manager/save", methods=["POST"])
+def api_stay_manager_save():
+    """Saves work stay package as a full trip dossier."""
+    from flask import session
+    auth_header = request.headers.get("Authorization")
+    user_id = None
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header.split(" ")[1]
+        user_id = verify_auth_token(token)
+    if not user_id:
+        user_id = session.get("user_id")
+
+    if not user_id:
+        from backend.models.user import create_isolated_guest_user
+        user_id = create_isolated_guest_user()
+        session.permanent = True
+        session["user_id"] = user_id
+        session["user_name"] = "Traveler"
+        session["user_role"] = "guest"
+        session["is_guest"] = True
+
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    package = data.get("package")
+    if not package:
+        return jsonify({"success": False, "error": "Missing package payload"}), 400
+
+    from backend.services.stay_manager import save_work_trip_to_database
+    trip_id = save_work_trip_to_database(user_id, package)
+
+    return jsonify({
+        "success": True,
+        "trip_id": trip_id,
+        "message": "Work trip package successfully persisted."
+    })
+
+
+# ── Payment Gateway REST API ─────────────────────────────────────────
+
+@api_bp.route("/payment/create-order", methods=["POST"])
+def api_payment_create_order():
+    """Create a verified payment order session with dynamic UPI QR & breakdown."""
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    trip_id = data.get("trip_id")
+    try:
+        trip_id = int(trip_id) if trip_id else None
+    except Exception:
+        trip_id = None
+
+    item_type = data.get("item_type", "hotel")
+    item_name = data.get("item_name", "Yatrika Travel Booking")
+    base_amount = data.get("base_amount") or data.get("amount") or 2500.0
+    travelers = data.get("travelers", 1)
+    nights = data.get("nights", 1)
+    provider = data.get("provider", "Yatrika Direct")
+    dates = data.get("dates", "")
+    extra = data.get("extra_details") or {}
+
+    from backend.services.payment import create_payment_order
+    order = create_payment_order(
+        trip_id=trip_id,
+        item_type=item_type,
+        item_name=item_name,
+        base_amount=base_amount,
+        travelers=travelers,
+        nights=nights,
+        provider=provider,
+        dates=dates,
+        extra_details=extra
+    )
+    return jsonify({"success": True, "order": order})
+
+
+@api_bp.route("/payment/verify-vpa", methods=["POST"])
+def api_payment_verify_vpa():
+    """Instant format and bank resolution for UPI VPA handles."""
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    vpa = data.get("vpa", "")
+    from backend.services.payment import verify_upi_vpa
+    res = verify_upi_vpa(vpa)
+    return jsonify(res)
+
+
+@api_bp.route("/payment/process", methods=["POST"])
+def api_payment_process():
+    """Verify payment settlement, record booking, and sync trip expenses."""
+    from flask import session
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    user_id = session.get("user_id")
+
+    from backend.services.payment import process_payment_verification
+    result = process_payment_verification(data, user_id=user_id)
+    return jsonify(result)
+
+
+@api_bp.route("/payment/voucher/<booking_ref>", methods=["GET"])
+def api_payment_voucher(booking_ref: str):
+    """Retrieve confirmed booking voucher by reference code."""
+    from backend.services.payment import get_booking_by_ref
+    booking = get_booking_by_ref(booking_ref)
+    if not booking:
+        return jsonify({"success": False, "error": "Booking reference not found"}), 404
+    return jsonify({"success": True, "booking": booking})
+
+

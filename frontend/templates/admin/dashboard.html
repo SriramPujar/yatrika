@@ -91,6 +91,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
 const TOP_DESTINATIONS = {{ top_destinations|map(attribute='destination')|list|tojson }};
 const DEST_COUNTS      = {{ top_destinations|map(attribute='count')|list|tojson }};

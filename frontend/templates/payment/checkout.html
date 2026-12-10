@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Secured Checkout &amp; Payment — Yatrika{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 980px;">
+  
+  <!-- Breadcrumb -->
+  <div class="mb-4">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('main.home') }}" class="text-decoration-none">Home</a></li>
+        {% if trip_id %}
+        <li class="breadcrumb-item"><a href="{{ url_for('planner.view_trip', trip_id=trip_id) }}" class="text-decoration-none">Itinerary #{{ trip_id }}</a></li>
+        {% endif %}
+        <li class="breadcrumb-item active" aria-current="page">Payment Gateway</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="card border-0 shadow-lg rounded-4 overflow-hidden" style="background: #FFFFFF;">
+    <!-- Top Bar -->
+    <div class="px-4 py-3 text-white d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: linear-gradient(135deg, #07192F 0%, #0D2847 100%); border-bottom: 2px solid #0062FF;">
+      <div class="d-flex align-items-center gap-2">
+        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; background: rgba(0, 98, 255, 0.2); border: 1.5px solid #0062FF;">
+          <i class="bi bi-shield-check text-turquoise fs-5"></i>
+        </div>
+        <div>
+          <h4 class="fw-bold mb-0 text-white" style="font-size: 1.25rem;">Yatrika Official Payment Gateway</h4>
+          <div class="small text-white-50"><i class="bi bi-lock-fill text-success me-1"></i>256-Bit SSL Encrypted Session</div>
+        </div>
+      </div>
+      <div class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fw-bold">
+        Zero Convenience Fee Guarantee
+      </div>
+    </div>
+
+    <div class="card-body p-4 p-md-5">
+      <div class="row g-4">
+        
+        <!-- Order Summary Card -->
+        <div class="col-lg-5">
+          <div class="p-4 rounded-4 h-100 d-flex flex-column" style="background: #F8FAFC; border: 1.5px solid #E2E8F0;">
+            <div class="mb-2">
+              <span class="badge rounded-pill px-3 py-1 fw-bold" style="background: #EFF6FF; color: #0062FF; border: 1px solid #BFDBFE;">
+                {{ order.pricing.item_type|title }}
+              </span>
+            </div>
+            
+            <h4 class="fw-bold text-dark mb-1">{{ order.pricing.item_name }}</h4>
+            <div class="small text-muted mb-3">
+              <i class="bi bi-patch-check-fill text-turquoise me-1"></i>Fulfilled by {{ order.provider }}
+            </div>
+
+            <div class="p-3 rounded-3 mb-3" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
+              <div class="small text-muted mb-1"><i class="bi bi-receipt me-1"></i>Order ID: <strong class="text-dark font-monospace">{{ order.order_id }}</strong></div>
+              <div class="small text-muted mb-1"><i class="bi bi-calendar-check me-1"></i>{{ order.dates or 'Flexible Schedule' }}</div>
+              <div class="small text-muted"><i class="bi bi-people me-1"></i>{{ order.pricing.travelers }} Traveler{{ 's' if order.pricing.travelers > 1 else '' }}</div>
+            </div>
+
+            <div class="mt-auto">
+              <div class="extra-small fw-bold text-uppercase text-muted mb-2">Pricing Breakdown</div>
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="text-secondary">Base Rate</span>
+                <span class="fw-semibold text-dark">{{ order.pricing.base_amount_formatted }}</span>
+              </div>
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="text-secondary">{{ order.pricing.gst_category }}</span>
+                <span class="fw-semibold text-dark">{{ order.pricing.gst_amount_formatted }}</span>
+              </div>
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="text-secondary">Platform Fee</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle extra-small">₹0 Free</span>
+              </div>
+              <hr class="my-2" style="border-color: #CBD5E1;">
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-dark">Total Amount</span>
+                <span class="fs-4 fw-extrabold text-turquoise">{{ order.pricing.total_amount_formatted }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Launch Gateway Action -->
+        <div class="col-lg-7 d-flex flex-column justify-content-center">
+          <div class="p-4 rounded-4 text-center" style="background: #F8FAFC; border: 1.5px dashed #CBD5E1;">
+            <div class="display-6 mb-3">💳 ⚡ 🏦</div>
+            <h5 class="fw-bold text-dark mb-2">Proceed to Indian Payment Methods</h5>
+            <p class="text-muted small mb-4">
+              Pay instantly using UPI QR code, Google Pay, PhonePe, Paytm, BHIM, all major Credit/Debit Cards, or Indian Net Banking.
+            </p>
+            <button type="button" class="btn btn-primary px-5 py-3 rounded-pill fw-bold fs-6 shadow-sm" onclick='openYatrikaPaymentGateway({{ order|tojson|safe }})'>
+              <i class="bi bi-lock-fill me-1"></i> Open Payment Gateway ({{ order.pricing.total_amount_formatted }})
+            </button>
+            <div class="extra-small text-muted mt-3">
+              <i class="bi bi-shield-check text-success me-1"></i>Instant booking voucher issued directly upon successful authorization
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  // Automatically trigger payment gateway modal on load
+  const orderData = {{ order|tojson|safe }};
+  if (orderData && window.openYatrikaPaymentGateway) {
+    setTimeout(() => {
+      window.openYatrikaPaymentGateway(orderData);
+    }, 300);
+  }
+});
+</script>
+{% endblock %}

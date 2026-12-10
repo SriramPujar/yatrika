@@ -6,6 +6,7 @@ import json
 import os
 import re
 from pathlib import Path
+from typing import Any
 from flask import (
     Blueprint, request, render_template, redirect,
     url_for, session, flash, jsonify, send_file, Response
@@ -25,7 +26,11 @@ from backend.services.weather.weather_service import (
 from backend.services.pdf.pdf_service import generate_trip_pdf
 from backend.services.calendar.calendar_service import generate_trip_ics
 from backend.services.packing.packing_service import generate_smart_packing_checklist
-from backend.services.booking.booking_service import build_booking_links
+from backend.services.booking.booking_service import (
+    build_booking_links,
+    get_trip_booking_dates,
+    attach_hotel_booking_links
+)
 from backend.services.food.food_service import attach_food_layer_to_itinerary
 from backend.services.emergency.emergency_service import get_emergency_contacts
 from backend.services.share.whatsapp_service import get_whatsapp_share_url
@@ -47,12 +52,16 @@ def calculate_transit_api():
     selected_class = data.get("selected_class") or data.get("train_class")
     total_budget = float(data.get("budget", 30000.0))
     travel_style = data.get("travel_style", "balanced")
+    travel_date = (data.get("travel_date") or data.get("start_date") or "").strip()
 
     if not source or not dest:
         return jsonify({"error": "Both source and destination are required."}), 400
 
     try:
-        res = calculate_intercity_transit(source, dest, selected_mode, travelers, selected_class, total_budget, travel_style)
+        res = calculate_intercity_transit(
+            source, dest, selected_mode, travelers, selected_class,
+            total_budget, travel_style, travel_date=travel_date
+        )
         return jsonify(res)
     except Exception as e:
         return jsonify({"error": f"Transit calculation failed: {str(e)}"}), 500
@@ -60,16 +69,19 @@ def calculate_transit_api():
 
 @planner_bp.route("/api/stays/search", methods=["GET"])
 def search_stays_api():
-    """Search verified accommodations / base camps for a destination."""
+    """Search verified accommodations / base camps with live Google Hotels pricing & provider filtering."""
     dest = request.args.get("destination", "").strip()
+    start_date = request.args.get("start_date", "").strip() or None
+    end_date = request.args.get("end_date", "").strip() or None
     if not dest:
         return jsonify([])
 
     dest_lower = dest.lower()
+    matched = []
 
     # Specialized curated stays for Western Ghats / hill station offbeat destinations
     if any(k in dest_lower for k in ["samse", "kalasa", "kudremukh"]):
-        return jsonify([
+        matched = [
             {
                 "id": "stay_samse_1",
                 "name": "Bella Vista Tea Estate Homestay",
@@ -126,43 +138,91 @@ def search_stays_api():
                 "description": "Charming colonial wooden bungalow surrounded by cardamom, pepper, and Arabica coffee bushes.",
                 "badge": "Heritage Charm"
             }
-        ])
-
-    # Search in all_india_hotels_150000.csv
-    import csv
-    from pathlib import Path
-    csv_path = Path(__file__).resolve().parent.parent.parent / "FACULTY_EVALUATION_DATASETS" / "2_All_India_Hotels_and_Accommodations_150000.csv"
-
-    dest_lat, dest_lon = resolve_destination_coords(dest)
-    matched = []
+        ]
+    else:
+        # 1. Check verified commercial catalog first
+        from backend.services.booking.verified_hotels import get_verified_hotels_for_destination
+        catalog = get_verified_hotels_for_destination(dest_lower)
+        dest_lat, dest_lon = resolve_destination_coords(dest)
+        if catalog:
+            all_stays = []
+            if catalog.get("base_camp"):
+                all_stays.append(catalog["base_camp"])
+            all_stays.extend(catalog.get("budget_hotels", []))
+            all_stays.extend(catalog.get("mid_range_hotels", []))
+            all_stays.extend(catalog.get("luxury_hotels", []))
+            for idx, s in enumerate(all_stays[:6]):
+                matched.append({
+                    "id": f"stay_verified_{idx+1}",
+                    "name": s["name"],
+                    "type": s.get("type", "Verified Hotel"),
+                    "price_per_night": int(s.get("price_per_night", 2500)),
+                    "rating": float(s.get("rating", s.get("star_rating", 4.5))),
+                    "reviews_count": 240 + (idx * 55),
+                    "safety_score": float(s.get("safety_score", 9.5)),
+                    "latitude": s.get("latitude", dest_lat),
+                    "longitude": s.get("longitude", dest_lon),
+                    "lat": s.get("latitude", dest_lat),
+                    "lon": s.get("longitude", dest_lon),
+                    "address": s.get("address", f"{dest.title()}, India"),
+                    "pincode": s.get("pincode", ""),
+                    "amenities": s.get("amenities", ["Free WiFi", "AC", "Daily Housekeeping", "Hot Water"]),
+                    "description": s.get("description", f"Verified accommodation located in {dest.title()}."),
+                    "badge": s.get("badge", "Verified Stay"),
+                    "available_providers": s.get("available_providers"),
+                })
     if csv_path.exists():
         try:
+            UNVERIFIED_TERMS = [
+                "apartment", "apartments", "flat", "flats", "homestay", "home stay",
+                "farm house", "farmhouse", "dorm", "dormitory", "pg", "paying guest",
+                "sweet dream", "tent", "camp", "room only", "ashram", "dharamshala"
+            ]
             with open(csv_path, "r", encoding="utf-8") as f:
                 r = csv.DictReader(f)
                 for row in r:
-                    city_text = row.get("city", "").lower()
-                    prop_text = row.get("property_name", "").lower()
-                    if dest_lower in city_text or dest_lower in prop_text:
-                        matched.append({
-                            "id": f"stay_{len(matched)+1}",
-                            "name": row.get("property_name", "Verified Stay"),
-                            "type": row.get("tier", "Mid-range") + " Stay",
-                            "price_per_night": int(float(row.get("price_per_night_inr", 2500))),
-                            "rating": float(row.get("star_rating", 4.0)),
-                            "reviews_count": 180 + (len(matched) * 45),
-                            "safety_score": float(row.get("safety_score", 9.0)),
-                            "latitude": dest_lat,
-                            "longitude": dest_lon,
-                            "lat": dest_lat,
-                            "lon": dest_lon,
-                            "address": row.get("address", f"{dest.title()}, India"),
-                            "pincode": row.get("pincode", ""),
-                            "amenities": ["Free WiFi", "AC", "Room Service", "Daily Housekeeping"],
-                            "description": f"Verified accommodation located in {dest.title()} with verified guest safety scores.",
-                            "badge": row.get("tier", "Verified")
-                        })
-                        if len(matched) >= 6:
-                            break
+                    city_text = row.get("city", "").lower().strip()
+                    prop_text = row.get("property_name", "").strip()
+                    clean_c = city_text.split(",")[0].strip()
+
+                    # Strict city match
+                    if dest_lower != clean_c and f"{dest_lower} " not in clean_c and f"{dest_lower}," not in clean_c:
+                        continue
+
+                    # Exclude unverified / non-commercial lodging
+                    if any(term in prop_text.lower() for term in UNVERIFIED_TERMS):
+                        continue
+
+                    try:
+                        stars = float(row.get("star_rating", 4.0) or 4.0)
+                        safety = float(row.get("safety_score", 9.0) or 9.0)
+                        price = int(float(row.get("price_per_night_inr", 2500) or 2500))
+                    except Exception:
+                        continue
+
+                    if stars < 3.0 or safety < 8.5:
+                        continue
+
+                    matched.append({
+                        "id": f"stay_{len(matched)+1}",
+                        "name": prop_text.title(),
+                        "type": row.get("tier", "Hotel").title(),
+                        "price_per_night": price,
+                        "rating": stars,
+                        "reviews_count": 180 + (len(matched) * 45),
+                        "safety_score": safety,
+                        "latitude": dest_lat,
+                        "longitude": dest_lon,
+                        "lat": dest_lat,
+                        "lon": dest_lon,
+                        "address": row.get("address", f"{dest.title()}, India"),
+                        "pincode": row.get("pincode", ""),
+                        "amenities": ["Free WiFi", "AC", "Room Service", "Daily Housekeeping"],
+                        "description": f"Verified accommodation located in {dest.title()} with verified guest safety scores.",
+                        "badge": row.get("tier", "Verified Hotel")
+                    })
+                    if len(matched) >= 6:
+                        break
         except Exception:
             pass
 
@@ -213,6 +273,13 @@ def search_stays_api():
             }
         ]
 
+    matched = attach_hotel_booking_links(matched, {
+        "destination": dest,
+        "start_date": start_date,
+        "end_date": end_date,
+        "num_days": 3,
+        "num_travelers": 2,
+    })
     return jsonify(matched)
 
 
@@ -500,8 +567,15 @@ def new_trip():
     today = date.today().isoformat()
     
     if request.method == "POST":
-        source        = request.form.get("source", "").strip() or request.form.get("origin", "").strip() or "Bengaluru"
+        raw_source    = request.form.get("source", "").strip() or request.form.get("origin", "").strip()
         destination   = request.form.get("destination", "").strip()
+        from backend.services.booking.booking_service import is_same_place
+        if raw_source:
+            source = raw_source
+        elif destination and is_same_place("Bengaluru", destination):
+            source = ""
+        else:
+            source = "Bengaluru"
         start_date    = request.form.get("start_date")
         end_date      = request.form.get("end_date")
         num_days      = int(request.form.get("num_days") or 3)
@@ -535,6 +609,13 @@ def new_trip():
                 return jsonify({"success": False, "error": "Please enter an Indian destination."}), 400
             flash("Please enter a destination.", "danger")
             return redirect(url_for("planner.new_trip"))
+
+        if not source or is_same_place(source, destination):
+            err_msg = f"Origin and destination cannot be the same place ({destination}). Please choose a different starting city or destination."
+            if is_ajax:
+                return jsonify({"success": False, "error": err_msg}), 400
+            flash(err_msg, "danger")
+            return redirect(url_for("planner.new_trip", destination=destination))
 
         trip_data = {
             "source":                source,
@@ -595,8 +676,14 @@ def new_trip():
         return redirect(redirect_url)
 
     # For GET, pre-populate if values are passed in the request arguments
+    from backend.services.booking.booking_service import is_same_place
+    req_src = request.args.get("source", "").strip()
+    req_dst = request.args.get("destination", "").strip()
+    if req_src and req_dst and is_same_place(req_src, req_dst):
+        req_src = ""
     values = {
-        "destination": request.args.get("destination", ""),
+        "source": req_src,
+        "destination": req_dst,
         "start_date": request.args.get("start_date", ""),
         "end_date": request.args.get("end_date", ""),
         "num_days": request.args.get("num_days", "3"),
@@ -619,6 +706,14 @@ def save_wizard():
     try:
         data = request.get_json() or {}
         destination = data.get("destination", "").strip()
+        raw_source = (data.get("source") or data.get("origin") or "").strip()
+        from backend.services.booking.booking_service import is_same_place
+        source = raw_source if raw_source else ("" if is_same_place("Bengaluru", destination) else "Bengaluru")
+        if destination and (not source or is_same_place(source, destination)):
+            return jsonify({
+                "success": False,
+                "error": f"Origin and destination cannot be the same place ({destination}). Please choose a different starting city or destination."
+            }), 400
         start_date = data.get("start_date")
         end_date = data.get("end_date")
         num_days = int(data.get("num_days", 1))
@@ -660,33 +755,43 @@ def save_wizard():
                     "fee":      attr.get("fee", 0),
                 })
         
-        # Calculate costs for the budget breakdown
-        fuel_cost = 0
-        if transport == "bike":
-            total_dist = sum(a.get("dist", 0) for a in selected_attractions)
-            fuel_cost = round(total_dist / 30 * 110)
+        # Calculate realistic costs anchored to selected stay & transit
+        selected_stay_obj = data.get("selected_stay") or {}
+        nights_cnt = max(1, num_days - 1)
+        stay_nightly = float(selected_stay_obj.get("price_per_night") or 2800)
+        hotel_cost = round(stay_nightly * nights_cnt)
+
+        total_dist = sum(a.get("dist", 0) for a in selected_attractions)
+        raw_transit_cost = float(data.get("transit_cost") or 0)
+        if raw_transit_cost > 0:
+            fuel_cost = round(raw_transit_cost)
+        elif transport == "bike":
+            fuel_cost = round(max(total_dist, 30) / 30 * 110)
         else:
-            total_dist = sum(a.get("dist", 0) for a in selected_attractions)
-            fuel_cost = round(total_dist / 12 * 100)
-            
-        entry_fees = sum(a.get("fee", 0) for a in selected_attractions)
-        food_cost = num_travelers * num_days * 600
-        hotel_cost = num_days * 2000
-        shopping_cost = num_travelers * 500
+            fuel_cost = round(max(total_dist, 30) / 12 * 100)
+
+        entry_fees = round(sum(a.get("fee", 0) for a in selected_attractions) * num_travelers)
+        food_cost = num_travelers * num_days * 850
+        shopping_cost = round((hotel_cost + fuel_cost + entry_fees + food_cost) * 0.10)
         total_spend = fuel_cost + entry_fees + food_cost + hotel_cost + shopping_cost
 
         # Construct budget JSON
         budget_pct_denom = total_spend if total_spend > 0 else 1
         budget_json = {
             "total_budget": total_spend,
-            "daily_average": total_spend / num_days if num_days > 0 else total_spend,
-            "budget_status": "comfortable" if budget >= total_spend else "tight",
+            "total_budget_inr": total_spend,
+            "target_budget_inr": budget,
+            "committed_total_inr": total_spend,
+            "daily_average": round(total_spend / num_days) if num_days > 0 else total_spend,
+            "per_traveler_budget_inr": round(total_spend / max(1, num_travelers), 2),
+            "remaining_pocket_balance_inr": max(0.0, round(float(budget or 0) - total_spend, 2)),
+            "budget_status": "🟢 Within Target Budget" if budget >= total_spend else "🟡 Exceeds Target Budget",
             "breakdown": {
-                "fuel": {"amount": fuel_cost, "percentage": (fuel_cost / budget_pct_denom) * 100, "details": f"Estimated fuel cost for travel mode: {transport.title()}"},
-                "entry_fees": {"amount": entry_fees, "percentage": (entry_fees / budget_pct_denom) * 100, "details": "Entry fees for selected attractions"},
-                "food": {"amount": food_cost, "percentage": (food_cost / budget_pct_denom) * 100, "details": f"Food allowance for {num_travelers} traveler(s)"},
-                "hotel": {"amount": hotel_cost, "percentage": (hotel_cost / budget_pct_denom) * 100, "details": f"Accommodation for {num_days} day(s)"},
-                "shopping": {"amount": shopping_cost, "percentage": (shopping_cost / budget_pct_denom) * 100, "details": "Estimated shopping/miscellaneous expense"}
+                "accommodation": {"name": "Accommodation & Stay", "amount": hotel_cost, "percentage": round((hotel_cost / budget_pct_denom) * 100, 1), "details": f"Base Camp stay ({nights_cnt} night(s))"},
+                "transportation": {"name": "Inter-City & Local Transit", "amount": fuel_cost, "percentage": round((fuel_cost / budget_pct_denom) * 100, 1), "details": f"Estimated transit fare ({transport.title()})"},
+                "food_and_dining": {"name": "Food & Dining", "amount": food_cost, "percentage": round((food_cost / budget_pct_denom) * 100, 1), "details": f"Food allowance (~₹850/day) for {num_travelers} traveler(s)"},
+                "sightseeing_and_activities": {"name": "Activities & Entry Tickets", "amount": entry_fees, "percentage": round((entry_fees / budget_pct_denom) * 100, 1), "details": "Entry fees for selected attractions"},
+                "emergency_and_buffer": {"name": "Contingency & Misc Reserve", "amount": shopping_cost, "percentage": round((shopping_cost / budget_pct_denom) * 100, 1), "details": "10% reserve for shopping & local incidentals"}
             },
             "saving_tips": [
                 "Utilize local or public transport for sightseeing when possible.",
@@ -833,40 +938,52 @@ def save_wizard():
             if isinstance(raw_forecast, dict):
                 weather_data["forecast"] = raw_forecast.get("forecast", [])
             
-        # Fetch real hotels from Nominatim
-        hotels_data = {
-            "budget_hotels": [],
-            "mid_range_hotels": [],
-            "luxury_hotels": [],
-            "booking_advice": "Compare prices across multiple booking platforms."
-        }
-        try:
-            url = f"https://nominatim.openstreetmap.org/search?q=hotel+in+{req.utils.quote(destination)}&format=json&limit=9"
-            resp = req.get(url, headers={"User-Agent": "TravelPlannerAgent/1.0 (ibm-project)"}, timeout=5)
-            if resp.ok:
-                elements = resp.json()
-                for idx, el in enumerate(elements):
-                    name = el.get("display_name", "").split(",")[0]
-                    h_obj = {
-                        "name": name,
-                        "rating": round(3.8 + (idx % 3) * 0.4 + (idx % 2) * 0.2, 1),
-                        "price_per_night": 1500 + (idx % 3) * 2000 + (idx % 2) * 1000,
-                        "distance_from_center": f"{round(0.5 + idx * 0.8, 1)} km from center",
-                        "amenities": ["Free Wi-Fi", "AC", "Room Service"] if idx % 2 == 0 else ["Free Wi-Fi", "AC", "Breakfast Included", "Parking"],
-                        "booking_tip": "Highly rated by recent travelers."
-                    }
-                    if idx < 3:
-                        hotels_data["budget_hotels"].append(h_obj)
-                    elif idx < 6:
-                        hotels_data["mid_range_hotels"].append(h_obj)
-                    else:
-                        hotels_data["luxury_hotels"].append(h_obj)
-        except Exception:
-            pass
-
-        # If Nominatim returned no hotels, use mock/fallback list
-        if not hotels_data["budget_hotels"]:
+        # Check verified commercial catalog first (100% on Booking.com)
+        from backend.services.booking.verified_hotels import get_verified_hotels_for_destination
+        catalog = get_verified_hotels_for_destination(destination)
+        if catalog and catalog.get("budget_hotels"):
             hotels_data = {
+                "base_camp": catalog.get("base_camp"),
+                "budget_hotels": list(catalog.get("budget_hotels", [])),
+                "mid_range_hotels": list(catalog.get("mid_range_hotels", [])),
+                "luxury_hotels": list(catalog.get("luxury_hotels", [])),
+                "booking_advice": "Book verified commercial stays directly on Booking.com for guaranteed room availability."
+            }
+        else:
+            # Fetch real hotels from Nominatim
+            hotels_data = {
+                "budget_hotels": [],
+                "mid_range_hotels": [],
+                "luxury_hotels": [],
+                "booking_advice": "Compare prices across multiple booking platforms."
+            }
+            try:
+                url = f"https://nominatim.openstreetmap.org/search?q=hotel+in+{req.utils.quote(destination)}&format=json&limit=9"
+                resp = req.get(url, headers={"User-Agent": "TravelPlannerAgent/1.0 (ibm-project)"}, timeout=5)
+                if resp.ok:
+                    elements = resp.json()
+                    for idx, el in enumerate(elements):
+                        name = el.get("display_name", "").split(",")[0]
+                        h_obj = {
+                            "name": name,
+                            "rating": round(3.8 + (idx % 3) * 0.4 + (idx % 2) * 0.2, 1),
+                            "price_per_night": 1500 + (idx % 3) * 2000 + (idx % 2) * 1000,
+                            "distance_from_center": f"{round(0.5 + idx * 0.8, 1)} km from center",
+                            "amenities": ["Free Wi-Fi", "AC", "Room Service"] if idx % 2 == 0 else ["Free Wi-Fi", "AC", "Breakfast Included", "Parking"],
+                            "booking_tip": "Highly rated by recent travelers."
+                        }
+                        if idx < 3:
+                            hotels_data["budget_hotels"].append(h_obj)
+                        elif idx < 6:
+                            hotels_data["mid_range_hotels"].append(h_obj)
+                        else:
+                            hotels_data["luxury_hotels"].append(h_obj)
+            except Exception:
+                pass
+
+            # If Nominatim returned no hotels, use mock/fallback list
+            if not hotels_data["budget_hotels"]:
+                hotels_data = {
                 "budget_hotels": [
                     {"name": f"{destination} Backpackers Stay", "rating": 4.1, "price_per_night": 1200, "distance_from_center": "1.2 km from center", "amenities": ["Free Wi-Fi", "Dorm beds", "Cafe"], "booking_tip": "Great for solo travelers."}
                 ],
@@ -881,6 +998,7 @@ def save_wizard():
 
         # Create database record
         trip_data = {
+            "source": source,
             "destination": destination,
             "start_date": start_date,
             "end_date": end_date,
@@ -1023,21 +1141,36 @@ def update_planner(trip_id: int):
         if total_dist <= 0:
             total_dist = float(num_days * 20)
 
-        food_cost = num_travelers * num_days * 600
-        hotel_cost = num_days * 2000
-        shopping_cost = num_travelers * 500
+        nights_cnt = max(1, num_days - 1)
+        base_stay_obj = itinerary.get("base_camp_stay") or {}
+        stay_nightly = float(base_stay_obj.get("price_per_night") or 0)
+        hotel_cost = round(stay_nightly * nights_cnt) if stay_nightly > 0 else (nights_cnt * 2500)
 
-        transport = (trip.get("transport") or "car").lower()
-        if "bike" in transport:
-            fuel_cost = round(total_dist / 30.0 * 110.0)
-        elif "train" in transport:
-            fuel_cost = round(num_travelers * 350.0)
-        elif "bus" in transport:
-            fuel_cost = round(num_travelers * 280.0)
-        elif "flight" in transport or "air" in transport:
-            fuel_cost = round(num_travelers * 3200.0)
+        food_cost = num_travelers * num_days * 850
+        shopping_cost = num_travelers * num_days * 350
+
+        existing_transit = itinerary.get("transit") or {}
+        existing_transit_total = float(existing_transit.get("estimated_total_fare_inr") or 0)
+        if existing_transit_total <= 0 and existing_transit.get("estimated_fare"):
+            est_f = float(existing_transit["estimated_fare"])
+            raw_m = (trip.get("transport") or "").lower()
+            existing_transit_total = est_f if any(w in raw_m for w in ("car", "cab", "bike")) else (est_f * max(1, num_travelers))
+
+        local_drive_cost = round(total_dist / 12.0 * 100.0)
+        if existing_transit_total > 0:
+            fuel_cost = round(existing_transit_total + (local_drive_cost * 0.5))
         else:
-            fuel_cost = round(total_dist / 12.0 * 100.0)
+            transport = (trip.get("transport") or "car").lower()
+            if "bike" in transport:
+                fuel_cost = round(total_dist / 30.0 * 110.0)
+            elif "train" in transport:
+                fuel_cost = round(num_travelers * 750.0)
+            elif "bus" in transport:
+                fuel_cost = round(num_travelers * 650.0)
+            elif "flight" in transport or "air" in transport:
+                fuel_cost = round(num_travelers * 4800.0)
+            else:
+                fuel_cost = local_drive_cost
 
         total_spend = fuel_cost + entry_fees + food_cost + hotel_cost + shopping_cost
         daily_average = round(total_spend / num_days) if num_days > 0 else total_spend
@@ -1050,11 +1183,15 @@ def update_planner(trip_id: int):
         itinerary["days"] = itinerary_days
         itinerary["day_planner"] = day_planner
 
-        # update budget_json total spend
+        # update budget_json total spend (keep target_budget_inr preserved)
         budget = json.loads(trip["budget_json"] or "{}")
+        if not budget.get("target_budget_inr") and trip.get("budget"):
+            budget["target_budget_inr"] = float(trip["budget"])
         budget["total_budget"] = total_spend
         budget["daily_average"] = daily_average
         budget["total_budget_inr"] = total_spend
+        budget["committed_total_inr"] = total_spend
+        budget["per_traveler_budget_inr"] = round(total_spend / max(1, num_travelers), 2)
 
         breakdown = {
             "accommodation": {
@@ -1109,6 +1246,138 @@ def update_planner(trip_id: int):
         return jsonify({"success": False, "error": str(e)}), 500
 
 
+def _sync_trip_live_pricing_and_links(trip: dict, itinerary: dict, hotels: Any, budget: dict = None):
+    """
+    Sync hotel booking links + live Google Hotels pricing, reconcile stale
+    pipeline transit fares/distances, and align budget breakdown with actual costs.
+    Returns (hotels, base_stay, itinerary, budget).
+    """
+    from backend.services.booking.verified_hotels import sanitize_hotel_dict, get_verified_hotels_for_destination
+    from backend.services.booking.booking_service import _parse_dates, _clean_city, is_same_place
+    from backend.services.booking.live_pricing import fetch_live_google_hotel_price
+    from backend.agents_models.budget_model import BudgetExpenseModel
+
+    dest = trip.get("destination", "Coorg")
+    clean_dest = _clean_city(dest, default="Coorg")
+    hotels = attach_hotel_booking_links(hotels, trip)
+
+    base_stay = (
+        (itinerary.get("base_camp_stay") if isinstance(itinerary, dict) else None)
+        or (hotels.get("base_camp") if isinstance(hotels, dict) else (hotels[0] if isinstance(hotels, list) and hotels else None))
+    )
+    if isinstance(base_stay, dict):
+        base_stay = sanitize_hotel_dict(base_stay, dest)
+        start_d, end_d, _ = _parse_dates(trip)
+        live_price = fetch_live_google_hotel_price(
+            base_stay.get("name", ""), clean_dest, start_d.isoformat(), end_d.isoformat()
+        )
+        if live_price:
+            base_stay["price_per_night"] = live_price
+            base_stay["price_source"] = "Google Hotels Live"
+        else:
+            cat = get_verified_hotels_for_destination(dest)
+            cat_base = (cat or {}).get("base_camp") or {}
+            if cat_base and str(cat_base.get("name", "")).lower() == str(base_stay.get("name", "")).lower():
+                if cat_base.get("price_per_night"):
+                    base_stay["price_per_night"] = int(cat_base["price_per_night"])
+        if isinstance(itinerary, dict) and "base_camp_stay" in itinerary:
+            itinerary["base_camp_stay"] = base_stay
+
+    # Reconcile stale/legacy placeholder transit fares (e.g., 1250 from old primary_mode bug)
+    transit_info = itinerary.get("transit") if isinstance(itinerary, dict) else None
+    src_city = trip.get("source") or (transit_info.get("source") if isinstance(transit_info, dict) else "")
+    if isinstance(transit_info, dict) and not transit_info.get("live_fare_synced") and src_city and dest and not is_same_place(src_city, dest):
+        try:
+            from backend.agents_models.geospatial_model import GeospatialTransitModel
+            raw_mode = transit_info.get("selected_mode") or trip.get("transport") or "train"
+            trav = int(trip.get("num_travelers") or 2)
+            synced = GeospatialTransitModel().calculate_door_to_door_transit(
+                source=src_city,
+                destination=dest,
+                stay_info=base_stay if isinstance(base_stay, dict) else {},
+                travelers=trav,
+                selected_mode=raw_mode,
+                travel_date=str(trip.get("start_date") or "")[:10],
+            )
+            transit_info.update({
+                "estimated_fare_inr": synced["estimated_fare_inr"],
+                "estimated_fare": synced["estimated_fare_inr"],
+                "estimated_total_fare_inr": synced["estimated_total_fare_inr"],
+                "distance_km": synced["distance_km"],
+                "duration_hours": synced["duration_hours"],
+                "duration_str": synced["duration_str"],
+                "all_options": synced["all_options"],
+                "fuel_and_tolls": synced["fuel_and_tolls"],
+                "live_fare_synced": True,
+            })
+        except Exception:
+            pass
+
+    # Reconcile budget breakdown against live Stay + Transit costs when breakdown exists
+    if isinstance(budget, dict) and isinstance(budget.get("breakdown"), dict) and budget["breakdown"]:
+        trav = max(1, int(trip.get("num_travelers") or 2))
+        days = max(1, int(trip.get("num_days") or 3))
+        nights = max(1, days - 1)
+        target_budget = float(budget.get("target_budget_inr") or trip.get("budget") or budget.get("total_budget") or 25000)
+        bd = budget["breakdown"]
+
+        has_stay_price = isinstance(base_stay, dict) and base_stay.get("price_per_night")
+        stay_cost = round(float(base_stay["price_per_night"]) * nights, 2) if has_stay_price else None
+
+        transit_total = None
+        if isinstance(transit_info, dict) and transit_info.get("live_fare_synced"):
+            if transit_info.get("same_place"):
+                transit_total = 0.0
+            else:
+                transit_total = float(transit_info.get("estimated_total_fare_inr") or 0)
+                if transit_total <= 0 and transit_info.get("estimated_fare_inr"):
+                    transit_total = float(transit_info["estimated_fare_inr"]) * trav
+
+        food_val = float((bd.get("food_and_dining") or bd.get("food_dining") or {}).get("amount") or 0)
+        looks_inflated = food_val > (days * trav * 2500)
+
+        if looks_inflated or stay_cost is not None or transit_total is not None:
+            if looks_inflated:
+                per_trav_tr = (transit_total / trav) if (transit_total is not None) else float((bd.get("transportation") or {}).get("amount") or 0) / trav
+                recalc = BudgetExpenseModel().calculate_stay_first_budget(
+                    total_budget=target_budget,
+                    travelers=trav,
+                    days=days,
+                    stay_info=base_stay if isinstance(base_stay, dict) else {"price_per_night": 2500},
+                    transit_fare=per_trav_tr,
+                )
+                budget.update(recalc)
+            else:
+                if stay_cost is not None:
+                    if "accommodation" in bd and isinstance(bd["accommodation"], dict):
+                        bd["accommodation"]["amount"] = stay_cost
+                    elif "hotel" in bd and isinstance(bd["hotel"], dict):
+                        bd["hotel"]["amount"] = stay_cost
+                    budget["stay_cost_inr"] = stay_cost
+                if transit_total is not None:
+                    if "transportation" in bd and isinstance(bd["transportation"], dict):
+                        bd["transportation"]["amount"] = round(transit_total, 2)
+                    elif "fuel" in bd and isinstance(bd["fuel"], dict):
+                        bd["fuel"]["amount"] = round(transit_total, 2)
+                    budget["transit_cost_inr"] = round(transit_total, 2)
+
+                new_total = round(sum(float(v.get("amount", 0) or 0) for v in bd.values() if isinstance(v, dict)), 2)
+                if new_total > 0:
+                    for v in bd.values():
+                        if isinstance(v, dict):
+                            v["percentage"] = round((float(v.get("amount", 0) or 0) / new_total) * 100, 1)
+                    budget["total_budget"] = new_total
+                    budget["total_budget_inr"] = new_total
+                    budget["committed_total_inr"] = new_total
+                    budget["target_budget_inr"] = target_budget
+                    budget["daily_average"] = round(new_total / days)
+                    budget["per_traveler_budget_inr"] = round(new_total / trav, 2)
+                    budget["remaining_pocket_balance_inr"] = max(0.0, round(target_budget - new_total, 2))
+                    budget["budget_status"] = "🟢 Within Target Budget" if new_total <= target_budget else "🟡 Exceeds Target Budget"
+
+    return hotels, base_stay, itinerary, budget
+
+
 @planner_bp.route("/share/<string:token>")
 def share_trip_by_token(token: str):
     """Public shareable view of an actively shared trip via secure token."""
@@ -1126,7 +1395,7 @@ def share_trip_by_token(token: str):
 
     itinerary = attach_weather_forecast_to_itinerary(itinerary, trip.get("destination", ""), trip.get("start_date"))
     itinerary = attach_food_layer_to_itinerary(itinerary, trip.get("destination", ""))
-    if "day_routes" not in itinerary and itinerary.get("days"):
+    if ("day_routes" not in itinerary or not itinerary.get("day_routes")) and itinerary.get("days"):
         try:
             from backend.services.routing.route_builder import build_multiday_routes
             stay = itinerary.get("base_camp_stay") or (hotels.get("budget_hotels") or [{}])[0]
@@ -1134,11 +1403,25 @@ def share_trip_by_token(token: str):
         except Exception:
             pass
 
+    # Ensure every day route has explicit day and day_number indexing for frontend day-switching
+    if "day_routes" in itinerary and isinstance(itinerary["day_routes"], list):
+        for idx, r in enumerate(itinerary["day_routes"]):
+            if isinstance(r, dict):
+                if not r.get("day"):
+                    r["day"] = idx + 1
+                if not r.get("day_number"):
+                    r["day_number"] = idx + 1
+
     share_url = url_for("planner.share_trip_by_token", token=trip["share_token"], _external=True)
     weather_horizon = evaluate_weather_horizon(trip, weather)
     saved_checklist = get_trip_checklist(trip["id"], trip["user_id"])
     packing_checklist = generate_smart_packing_checklist(trip, weather, saved_checklist)
-    booking_links = build_booking_links(trip)
+
+    hotels, base_stay, itinerary, budget = _sync_trip_live_pricing_and_links(trip, itinerary, hotels, budget)
+    base_stay_name = base_stay.get("name") if isinstance(base_stay, dict) else None
+    booking_links = build_booking_links(trip, hotel_name=base_stay_name)
+    booking_dates = get_trip_booking_dates(trip)
+
     emergency_info = get_emergency_contacts(trip.get("destination", ""))
     whatsapp_share_url = get_whatsapp_share_url(trip, itinerary, budget, booking_links)
 
@@ -1154,6 +1437,7 @@ def share_trip_by_token(token: str):
         is_shared=True,
         share_url=share_url,
         booking_links=booking_links,
+        booking_dates=booking_dates,
         emergency_info=emergency_info,
         whatsapp_share_url=whatsapp_share_url
     )
@@ -1205,6 +1489,12 @@ def toggle_trip_share(trip_id: int):
         })
 
 
+@planner_bp.route("/trip/<int:trip_id>")
+def view_trip_alias(trip_id: int):
+    """Redirect compatibility alias /planner/trip/<id> to /planner/<id>."""
+    return redirect(url_for("planner.view_trip", trip_id=trip_id), code=302)
+
+
 @planner_bp.route("/<int:trip_id>")
 @login_required
 def view_trip(trip_id: int):
@@ -1221,9 +1511,17 @@ def view_trip(trip_id: int):
     hotels     = json.loads(trip.get("hotels_json")    or "{}")
     expenses   = get_expenses(trip_id)
 
+    # Ensure source is resolved accurately (from trip column, or itinerary transit details)
+    trip_src = (trip.get("source") or
+                itinerary.get("transit", {}).get("source") or
+                itinerary.get("transit", {}).get("origin") or
+                itinerary.get("source") or
+                "Bengaluru")
+    trip["source"] = trip_src
+
     itinerary = attach_weather_forecast_to_itinerary(itinerary, trip.get("destination", ""), trip.get("start_date"))
     itinerary = attach_food_layer_to_itinerary(itinerary, trip.get("destination", ""))
-    if "day_routes" not in itinerary and itinerary.get("days"):
+    if ("day_routes" not in itinerary or not itinerary.get("day_routes")) and itinerary.get("days"):
         try:
             from backend.services.routing.route_builder import build_multiday_routes
             stay = itinerary.get("base_camp_stay") or (hotels.get("budget_hotels") or [{}])[0]
@@ -1231,11 +1529,25 @@ def view_trip(trip_id: int):
         except Exception:
             pass
 
+    # Ensure every day route has explicit day and day_number indexing for frontend day-switching
+    if "day_routes" in itinerary and isinstance(itinerary["day_routes"], list):
+        for idx, r in enumerate(itinerary["day_routes"]):
+            if isinstance(r, dict):
+                if not r.get("day"):
+                    r["day"] = idx + 1
+                if not r.get("day_number"):
+                    r["day_number"] = idx + 1
+
     share_url = url_for("planner.share_trip_by_token", token=trip["share_token"], _external=True) if trip.get("share_token") else ""
     weather_horizon = evaluate_weather_horizon(trip, weather)
     saved_checklist = get_trip_checklist(trip_id, session["user_id"])
     packing_checklist = generate_smart_packing_checklist(trip, weather, saved_checklist)
-    booking_links = build_booking_links(trip)
+
+    hotels, base_stay, itinerary, budget = _sync_trip_live_pricing_and_links(trip, itinerary, hotels, budget)
+    base_stay_name = base_stay.get("name") if isinstance(base_stay, dict) else None
+    booking_links = build_booking_links(trip, hotel_name=base_stay_name)
+    booking_dates = get_trip_booking_dates(trip)
+
     emergency_info = get_emergency_contacts(trip.get("destination", ""))
     whatsapp_share_url = get_whatsapp_share_url(trip, itinerary, budget, booking_links)
 
@@ -1251,6 +1563,7 @@ def view_trip(trip_id: int):
         share_url=share_url,
         is_public=bool(trip.get("is_public", 0)),
         booking_links=booking_links,
+        booking_dates=booking_dates,
         emergency_info=emergency_info,
         whatsapp_share_url=whatsapp_share_url
     )
@@ -1406,7 +1719,7 @@ def add_expense_route(trip_id: int):
     description = request.form.get("description", "").strip()
     add_expense(trip_id, category, amount, description)
     flash("Expense added.", "success")
-    return redirect(url_for("planner.view_trip", trip_id=trip_id))
+    return redirect(url_for("planner.view_trip", trip_id=trip_id, tab="budget"))
 
 
 @planner_bp.route("/<int:trip_id>/expense/<int:expense_id>/delete", methods=["POST"])
@@ -1420,7 +1733,7 @@ def delete_expense_route(trip_id: int, expense_id: int):
 
     delete_expense(expense_id, trip_id)
     flash("Expense removed.", "info")
-    return redirect(url_for("planner.view_trip", trip_id=trip_id))
+    return redirect(url_for("planner.view_trip", trip_id=trip_id, tab="budget"))
 
 
 # ── API Endpoints ─────────────────────────────────────────────

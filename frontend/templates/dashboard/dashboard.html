@@ -595,6 +595,200 @@
       font-size: 1.7rem;
     }
   }
+
+  /* ── 8. STAY MANAGER (WORK & BUSINESS COMMUTE) ──────────────── */
+    /* ── Dedicated View Switcher (Vacation Studio vs Stay Manager Hub) ── */
+  .dash-view-tabs {
+    display: flex;
+    justify-content: center;
+    margin-top: -12px;
+    margin-bottom: 26px;
+  }
+  .dash-tab-pill-container {
+    display: inline-flex;
+    background: #ffffff;
+    padding: 6px;
+    border-radius: 16px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    gap: 6px;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .dash-tab-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 22px;
+    border-radius: 12px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    border: none;
+    background: transparent;
+    color: #64748b;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .dash-tab-pill:hover {
+    color: #0f2744;
+    background: rgba(241, 245, 249, 0.85);
+  }
+  .dash-tab-pill.active {
+    background: #0f2744;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(15, 39, 68, 0.22);
+  }
+  .dash-tab-pill.active i {
+    color: #2dd4bf !important;
+  }
+  .dash-tab-pane {
+    transition: opacity 0.25s ease-in-out;
+  }
+
+  .stay-manager-dock {
+    background: #ffffff;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 0 14px 36px -8px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
+    margin-bottom: 45px;
+    position: relative;
+    overflow: hidden;
+  }
+  .stay-manager-dock::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #0284c7, #0d9488, #2563eb);
+  }
+  .stay-manager-header-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    background: rgba(14, 165, 233, 0.12);
+    border: 1px solid rgba(14, 165, 233, 0.3);
+    border-radius: 999px;
+    color: #0284c7;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 10px;
+  }
+  .quick-hub-btn {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    padding: 6px 13px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .quick-hub-btn:hover, .quick-hub-btn.active {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+  }
+  .stay-item-card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 20px;
+    transition: all 0.25s ease;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+  }
+  .stay-item-card:hover {
+    transform: translateY(-3px);
+    border-color: #0d9488;
+    box-shadow: 0 12px 28px -6px rgba(13, 148, 136, 0.15);
+  }
+  .stay-item-card.selected-stay {
+    border-color: #0d9488;
+    background: #f0fdfa;
+    box-shadow: 0 10px 24px -4px rgba(13, 148, 136, 0.18);
+  }
+  .stay-item-card.selected-stay::after {
+    content: "✓ Selected Stay";
+    position: absolute;
+    top: -10px;
+    right: 18px;
+    background: #0d9488;
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 999px;
+    box-shadow: 0 2px 8px rgba(13, 148, 136, 0.3);
+  }
+  .commute-mode-tile {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px;
+    transition: all 0.2s ease;
+    height: 100%;
+  }
+  .commute-mode-tile:hover {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.04);
+  }
+  .work-amenity-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #f1f5f9;
+    color: #475569;
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    margin: 2px;
+  }
+  .schedule-item-row {
+    display: flex;
+    gap: 16px;
+    padding: 12px 14px;
+    border-left: 3px solid #cbd5e1;
+    margin-left: 8px;
+    position: relative;
+    background: #ffffff;
+    border-radius: 0 10px 10px 0;
+    margin-bottom: 8px;
+    transition: border-color 0.2s ease;
+  }
+  .schedule-item-row:hover {
+    border-left-color: #0d9488;
+    background: #f8fafc;
+  }
+  .schedule-item-row.work-highlight {
+    border-left-color: #0284c7;
+    background: rgba(2, 132, 199, 0.04);
+  }
+  .schedule-item-row.commute-highlight {
+    border-left-color: #ea580c;
+    background: rgba(234, 88, 12, 0.04);
+  }
+  .time-badge {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #0f172a;
+    min-width: 80px;
+  }
+
 </style>
 {% endblock %}
 
@@ -624,6 +818,9 @@
           </p>
 
           <div class="d-flex flex-wrap gap-2 pt-1">
+<button type="button" class="btn btn-outline-light px-3 py-2" style="border-radius: 12px; font-weight: 600; border-color: rgba(255,255,255,0.25);" onclick="switchDashboardTab('staymanager', true)" title="Open Stay Manager Hub">
+              <i class="bi bi-briefcase me-1 text-info"></i> Stay Manager
+            </button>
             <a href="{{ url_for('planner.new_trip') }}" class="btn-turquoise px-4 py-2" style="font-weight: 700; border-radius: 12px;">
               <i class="bi bi-plus-lg me-1"></i> Plan New Journey
             </a>
@@ -689,6 +886,24 @@
     </div>
 
     <!-- ── 2. KPI / STATS BENTO TILES ──────────────────────────── -->
+        <!-- ── DEDICATED VIEW TABS (Vacation Studio vs Stay Manager Hub) ── -->
+    <div class="dash-view-tabs mb-4" id="dashboardTabNav">
+      <div class="dash-tab-pill-container">
+        <button class="dash-tab-pill active" id="tab-itinerary-btn" onclick="switchDashboardTab('itinerary')" type="button">
+          <i class="bi bi-compass-fill me-2 text-turquoise"></i>
+          <span>Vacation &amp; Itinerary Studio</span>
+        </button>
+        <button class="dash-tab-pill" id="tab-staymanager-btn" onclick="switchDashboardTab('staymanager')" type="button">
+          <i class="bi bi-briefcase-fill me-2 text-primary"></i>
+          <span>Stay Manager (Work &amp; Business Hub)</span>
+          <span class="badge bg-primary text-white ms-2" style="font-size: 0.68rem; padding: 2px 7px; border-radius: 999px;">DEDICATED</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── TAB 1: VACATION & ITINERARY STUDIO ── -->
+    <div id="tab-itinerary-content" class="dash-tab-pane">
+
     <div class="row g-3 mb-4">
       <div class="col-6 col-lg-3">
         <div class="kpi-bento-card">
@@ -897,7 +1112,7 @@
       </div>
     </div>
 
-    <!-- ── 6. ITINERARY DECK & MANAGEMENT ──────────────────────── -->
+    
     <div class="mb-5">
       <div class="deck-controls-bar">
         <div>
@@ -1078,7 +1293,300 @@
       </div>
     </div>
 
-  </div>
+      </div><!-- End #tab-itinerary-content -->
+
+    <!-- ── TAB 2: STAY MANAGER DEDICATED WORK & BUSINESS HUB ── -->
+    <div id="tab-staymanager-content" class="dash-tab-pane d-none">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="switchDashboardTab('itinerary')">
+          <i class="bi bi-arrow-left me-1"></i> Back to Vacation Studio
+        </button>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill extra-small fw-semibold">
+          <i class="bi bi-briefcase me-1"></i> Executive Work Travel Mode Active
+        </span>
+      </div>
+
+      <div class="stay-manager-dock" id="stay-manager">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+          <div class="stay-manager-header-badge">
+            <i class="bi bi-briefcase-fill me-1"></i> WORK & BUSINESS STAY AGENT
+          </div>
+          <h3 class="fw-bold text-navy mb-1">
+            Stay Manager: Focus on Your Work, We Handle the Rest
+          </h3>
+          <p class="text-secondary small mb-0" style="max-width: 780px;">
+            Traveling for an on-site client meeting, office sprint, tech conference, or contract project?
+            Enter your workplace or tech park—the agent finds verified work-ready stays within minimal commute radius, maps direct driving/metro routes, estimates ride fares, and prepares a zero-distraction schedule.
+          </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 fw-semibold rounded-pill" style="font-size: 0.78rem;">
+            <i class="bi bi-shield-check me-1"></i> Zero-Logistics Guarantee
+          </span>
+        </div>
+      </div>
+
+      <!-- Quick Indian Tech Hub Chips -->
+      <div class="mb-4">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="text-muted extra-small fw-bold text-uppercase">POPULAR TECH HUBS:</span>
+          <button type="button" class="quick-hub-btn active" onclick="setWorkHub('Manyata Tech Park, Bengaluru')">
+            <i class="bi bi-geo-alt me-1 text-primary"></i> Manyata Tech Park (BLR)
+          </button>
+          <button type="button" class="quick-hub-btn" onclick="setWorkHub('DLF Cyber City, Gurugram')">
+            <i class="bi bi-geo-alt me-1 text-primary"></i> DLF Cyber City (GGN)
+          </button>
+          <button type="button" class="quick-hub-btn" onclick="setWorkHub('BKC Bandra Kurla Complex, Mumbai')">
+            <i class="bi bi-geo-alt me-1 text-primary"></i> BKC (Mumbai)
+          </button>
+          <button type="button" class="quick-hub-btn" onclick="setWorkHub('HITEC City, Hyderabad')">
+            <i class="bi bi-geo-alt me-1 text-primary"></i> HITEC City (HYD)
+          </button>
+          <button type="button" class="quick-hub-btn" onclick="setWorkHub('Whitefield ITPL, Bengaluru')">
+            <i class="bi bi-geo-alt me-1 text-primary"></i> Whitefield ITPL (BLR)
+          </button>
+          <button type="button" class="quick-hub-btn" onclick="setWorkHub('Hinjewadi Infotech Park, Pune')">
+            <i class="bi bi-geo-alt me-1 text-primary"></i> Hinjewadi IT Park (Pune)
+          </button>
+          <button type="button" class="quick-hub-btn" onclick="setWorkHub('Tidel Park OMR, Chennai')">
+            <i class="bi bi-geo-alt me-1 text-primary"></i> Tidel Park (Chennai)
+          </button>
+        </div>
+      </div>
+
+      <!-- Form Filter Controls -->
+      <div class="card p-3 p-md-4 mb-4 border-0 rounded-4" style="background: #f8fafc; border: 1px solid #e2e8f0 !important;">
+        <div class="row g-3 align-items-end">
+          <div class="col-lg-4 col-md-6">
+            <label class="form-label small fw-bold text-navy mb-1">
+              <i class="bi bi-building me-1 text-primary"></i> Workplace / Office Location
+            </label>
+            <div class="input-group">
+              <span class="input-group-text bg-white border-end-0 text-muted" style="border-radius: 10px 0 0 10px;">
+                <i class="bi bi-search"></i>
+              </span>
+              <input type="text" id="smWorkLocation" class="form-control border-start-0" 
+                     placeholder="e.g. Manyata Tech Park, BKC, or Client Office Address" 
+                     value="Manyata Tech Park, Bengaluru" 
+                     style="border-radius: 0 10px 10px 0; font-size: 0.9rem;"
+                     onkeydown="if(event.key==='Enter') searchStayManager()">
+            </div>
+          </div>
+
+          <div class="col-lg-2 col-md-3 col-6">
+            <label class="form-label small fw-bold text-navy mb-1">
+              <i class="bi bi-calendar3 me-1 text-turquoise"></i> Check-in Date
+            </label>
+            <input type="date" id="smStartDate" class="form-control" style="border-radius: 10px; font-size: 0.88rem;">
+          </div>
+
+          <div class="col-lg-2 col-md-3 col-6">
+            <label class="form-label small fw-bold text-navy mb-1">
+              <i class="bi bi-clock-history me-1 text-warning"></i> Work Duration
+            </label>
+            <select id="smDays" class="form-select" style="border-radius: 10px; font-size: 0.88rem;">
+              <option value="1">1 Day (Quick Sprint)</option>
+              <option value="2">2 Days (Overnight)</option>
+              <option value="3" selected>3 Days (Standard Sprint)</option>
+              <option value="5">5 Days (Full Week)</option>
+              <option value="7">7 Days (Extended On-site)</option>
+            </select>
+          </div>
+
+          <div class="col-lg-2 col-md-6">
+            <label class="form-label small fw-bold text-navy mb-1">
+              <i class="bi bi-stars me-1 text-info"></i> Stay Class
+            </label>
+            <select id="smTier" class="form-select" style="border-radius: 10px; font-size: 0.88rem;">
+              <option value="smart_corporate" selected>Smart Corporate</option>
+              <option value="executive_business">Executive Luxury</option>
+              <option value="budget_professional">Budget Professional</option>
+            </select>
+          </div>
+
+          <div class="col-lg-2 col-md-6">
+            <button type="button" id="btnSearchStayManager" class="btn btn-primary w-100 fw-bold py-2" 
+                    style="border-radius: 10px; background: linear-gradient(135deg, #0284c7, #0d9488); border: none;"
+                    onclick="searchStayManager()">
+              <span id="smBtnSpinner" class="spinner-border spinner-border-sm me-1 d-none"></span>
+              <i class="bi bi-lightning-charge-fill me-1" id="smBtnIcon"></i> Find Stays &amp; Routes
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading State Indicator -->
+      <div id="smLoadingState" class="text-center py-5 d-none">
+        <div class="spinner-grow text-primary mb-2" role="status"></div>
+        <div class="fw-bold text-navy">Agent is analyzing nearby work-friendly stays and commute routes...</div>
+        <div class="text-muted small">Checking Wi-Fi speeds, desk ergonomics, breakfast hours, and ride availability</div>
+      </div>
+
+      <!-- Dynamic Results Container -->
+      <div id="smResultsArea">
+        <!-- 1. Work Hub Banner & Commute Advisory -->
+        <div class="p-3 mb-4 rounded-4" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #ffffff;">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-3">
+              <div class="rounded-3 p-2 d-flex align-items-center justify-content-center" style="background: rgba(45, 212, 191, 0.15); width: 44px; height: 44px; color: #2dd4bf; font-size: 1.3rem;">
+                <i class="bi bi-pin-map-fill"></i>
+              </div>
+              <div>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="badge bg-turquoise text-dark fw-bold px-2 py-0" style="font-size: 0.68rem;">DESTINATION WORK HUB</span>
+                  <span id="smHubCityBadge" class="text-white-50 extra-small">Bengaluru</span>
+                </div>
+                <h5 class="fw-bold mb-0 text-white" id="smHubTitle">Manyata Embassy Business Park</h5>
+              </div>
+            </div>
+            <div class="text-end">
+              <div class="extra-small text-warning fw-bold">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i> Morning Peak Rush Window
+              </div>
+              <div class="small fw-semibold text-white" id="smPeakRushWindow">08:30 AM – 10:15 AM</div>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-top border-white-10 text-white-50 small d-flex align-items-center gap-2">
+            <i class="bi bi-info-circle text-turquoise"></i>
+            <span id="smTrafficTip">Leave 15 minutes before peak to bypass Outer Ring Road bottlenecks.</span>
+          </div>
+        </div>
+
+        <!-- 2. Stays Section -->
+        <div class="mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h5 class="fw-bold text-navy mb-0">
+                <i class="bi bi-houses me-1 text-primary"></i> Curated Work-Ready Stays Nearby
+              </h5>
+              <div class="text-muted extra-small">Ranked by proximity to office, ergonomic work desks, and quiet business ratings</div>
+            </div>
+            <span class="badge bg-light text-secondary border small">Select a stay to update route</span>
+          </div>
+
+          <div class="row g-3" id="smStaysRow">
+            <!-- Stays injected via JS -->
+          </div>
+        </div>
+
+        <!-- 3. Commute Routes & Multimodal Navigator -->
+        <div class="card p-4 mb-4 border-0 rounded-4" style="background: #ffffff; border: 1.5px solid #e2e8f0 !important; box-shadow: 0 4px 18px rgba(0,0,0,0.03);">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-2">
+              <div class="p-2 rounded-3 bg-primary-subtle text-primary">
+                <i class="bi bi-signpost-split fs-5"></i>
+              </div>
+              <div>
+                <h5 class="fw-bold text-navy mb-0">Commute &amp; Travel Navigator</h5>
+                <div class="text-muted extra-small">Direct route from <strong id="smRouteOriginStay" class="text-dark">Hotel</strong> to <strong id="smRouteDestHub" class="text-dark">Workplace</strong></div>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge bg-success-subtle text-success px-3 py-1 rounded-pill fw-bold" id="smCommuteDistanceBadge">
+                <i class="bi bi-speedometer2 me-1"></i> 1.1 km
+              </span>
+              <a href="#" id="smGmapsDirectBtn" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary fw-bold rounded-pill px-3">
+                <i class="bi bi-google me-1"></i> Open Google Maps Nav
+              </a>
+            </div>
+          </div>
+
+          <!-- Multimodal comparison tiles -->
+          <div class="row g-3 mb-3" id="smCommuteModesRow">
+            <!-- Injected via JS -->
+          </div>
+
+          <!-- Turn by turn road steps preview -->
+          <div class="p-3 rounded-3" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
+            <div class="fw-bold extra-small text-uppercase text-secondary mb-2">
+              <i class="bi bi-compass me-1"></i> Road Route Navigation Steps
+            </div>
+            <div id="smNavStepsList" class="small text-secondary">
+              <!-- Injected via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Zero-Distraction Workday Schedule & Local Amenities -->
+        <div class="row g-4 mb-4">
+          <!-- Left: Productivity Daily Schedule -->
+          <div class="col-lg-7">
+            <div class="card p-4 border-0 rounded-4 h-100" style="background: #ffffff; border: 1.5px solid #e2e8f0 !important;">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h5 class="fw-bold text-navy mb-0">
+                    <i class="bi bi-clock-history me-1 text-turquoise"></i> "Focus on Work" Daily Schedule
+                  </h5>
+                  <div class="text-muted extra-small">Pre-buffered timings so you never stress about missing meetings</div>
+                </div>
+                <div class="btn-group btn-group-sm" id="smScheduleDayPills">
+                  <!-- Day 1, Day 2 tabs -->
+                </div>
+              </div>
+
+              <div id="smScheduleTimeline" class="mt-2">
+                <!-- Schedule items injected via JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Work Cafes & Emergency Facilities -->
+          <div class="col-lg-5">
+            <div class="card p-4 border-0 rounded-4 h-100" style="background: #ffffff; border: 1.5px solid #e2e8f0 !important;">
+              <h5 class="fw-bold text-navy mb-3">
+                <i class="bi bi-cup-hot me-1 text-warning"></i> Work Cafes &amp; Essentials
+              </h5>
+
+              <div class="mb-3">
+                <div class="extra-small fw-bold text-uppercase text-secondary mb-2">
+                  <i class="bi bi-wifi me-1 text-primary"></i> High-Speed Work Cafes (Offsite Calls)
+                </div>
+                <div id="smWorkCafesList" class="d-flex flex-column gap-2">
+                  <!-- Cafes injected via JS -->
+                </div>
+              </div>
+
+              <hr class="my-3 text-secondary-50">
+
+              <div>
+                <div class="extra-small fw-bold text-uppercase text-danger mb-2">
+                  <i class="bi bi-hospital me-1"></i> 24x7 Medical &amp; Emergency Hub
+                </div>
+                <div class="p-2 rounded-3 bg-danger-subtle text-danger small mb-2" id="smEmergencyHospital">
+                  <!-- Injected via JS -->
+                </div>
+                <div class="p-2 rounded-3 bg-light text-secondary small" id="smEmergencyPharmacy">
+                  <!-- Injected via JS -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Save & Share Actions Footer -->
+        <div class="p-3 rounded-4 d-flex flex-wrap justify-content-between align-items-center gap-3" 
+             style="background: linear-gradient(135deg, rgba(20, 184, 166, 0.08), rgba(2, 132, 199, 0.08)); border: 1px solid rgba(20, 184, 166, 0.2);">
+          <div>
+            <div class="fw-bold text-navy">Ready for your work journey?</div>
+            <div class="text-muted small">Save this stay &amp; route plan to your Yatrika dashboard or share it directly via WhatsApp.</div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-success fw-bold px-3 py-2 rounded-pill" onclick="shareStayManagerWhatsApp()">
+              <i class="bi bi-whatsapp me-1"></i> Share via WhatsApp
+            </button>
+            <button type="button" id="btnSaveWorkTrip" class="btn btn-turquoise fw-bold px-4 py-2 rounded-pill" onclick="saveStayManagerTrip()">
+              <span id="smSaveSpinner" class="spinner-border spinner-border-sm me-1 d-none"></span>
+              <i class="bi bi-bookmark-check-fill me-1" id="smSaveIcon"></i> Save to My Itineraries
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 6. ITINERARY DECK & MANAGEMENT ──────────────────────── -->
+    </div><!-- End #tab-staymanager-content -->
+</div>
 </div>
 
 <!-- ── PRE-TRIP PACKING & VERIFICATION MODAL ───────────────────── -->
@@ -1268,6 +1776,599 @@
       }
     });
   }
+
+  // ── STAY MANAGER CLIENT-SIDE ENGINE ──────────────────────────
+  let _currentSmPackage = null;
+  let _selectedStayIdx = 0;
+
+  function setWorkHub(hubName) {
+    const inp = document.getElementById("smWorkLocation");
+    if (inp) inp.value = hubName;
+    document.querySelectorAll(".quick-hub-btn").forEach(btn => {
+      if (btn.innerText.includes(hubName.split(",")[0].trim())) {
+        btn.classList.add("active");
+      } else {
+        btn.classList.remove("active");
+      }
+    });
+    searchStayManager();
+  }
+
+  async function searchStayManager() {
+    const locInput = document.getElementById("smWorkLocation");
+    const daysSelect = document.getElementById("smDays");
+    const tierSelect = document.getElementById("smTier");
+    const dateInput = document.getElementById("smStartDate");
+    const spinner = document.getElementById("smBtnSpinner");
+    const icon = document.getElementById("smBtnIcon");
+    const loadingState = document.getElementById("smLoadingState");
+    const resultsArea = document.getElementById("smResultsArea");
+
+    const workLocation = (locInput ? locInput.value : "").trim() || "Manyata Tech Park, Bengaluru";
+    const numDays = daysSelect ? parseInt(daysSelect.value) || 3 : 3;
+    const tier = tierSelect ? tierSelect.value : "smart_corporate";
+    const startDate = dateInput ? dateInput.value : "";
+
+    if (spinner) spinner.classList.remove("d-none");
+    if (icon) icon.classList.add("d-none");
+    if (loadingState) loadingState.classList.remove("d-none");
+    if (resultsArea) resultsArea.style.opacity = "0.4";
+
+    try {
+      const res = await fetch("/api/stay-manager/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          work_location: workLocation,
+          num_days: numDays,
+          tier: tier,
+          start_date: startDate
+        })
+      });
+      const data = await res.json();
+      if (data && data.success && data.package) {
+        _currentSmPackage = data.package;
+        _selectedStayIdx = 0;
+        renderStayManager(data.package);
+      }
+    } catch (err) {
+      console.error("[StayManager] Error fetching package:", err);
+    } finally {
+      if (spinner) spinner.classList.add("d-none");
+      if (icon) icon.classList.remove("d-none");
+      if (loadingState) loadingState.classList.add("d-none");
+      if (resultsArea) {
+        resultsArea.style.opacity = "1";
+        resultsArea.classList.remove("d-none");
+      }
+    }
+  }
+
+  function renderStayManager(pkg) {
+    if (!pkg) return;
+    const hub = pkg.work_hub || {};
+    const stays = pkg.stays || [];
+    const commute = pkg.commute || {};
+    const schedule = pkg.schedule || [];
+
+    // 1. Hub banner
+    const hubTitle = document.getElementById("smHubTitle");
+    const hubCityBadge = document.getElementById("smHubCityBadge");
+    const peakRushWindow = document.getElementById("smPeakRushWindow");
+    const trafficTip = document.getElementById("smTrafficTip");
+
+    if (hubTitle) hubTitle.innerText = hub.name || "Work Hub";
+    if (hubCityBadge) hubCityBadge.innerText = `${hub.city || ''}, ${hub.state || 'India'}`;
+    if (peakRushWindow) peakRushWindow.innerText = hub.peak_traffic_window || "08:30 AM – 10:15 AM";
+    if (trafficTip) trafficTip.innerText = hub.traffic_tip || "Leave 15m early to beat peak traffic.";
+
+    // 2. Stays list
+    const staysRow = document.getElementById("smStaysRow");
+    if (staysRow) {
+      staysRow.innerHTML = stays.map((stay, idx) => {
+        const isSelected = (idx === _selectedStayIdx);
+        const amenitiesChips = (stay.amenities || []).slice(0, 4).map(a => 
+          `<span class="work-amenity-chip"><i class="bi bi-check-circle-fill text-turquoise"></i> ${a}</span>`
+        ).join("");
+
+        return `
+          <div class="col-md-4">
+            <div class="stay-item-card ${isSelected ? 'selected-stay' : ''}" onclick="selectStay(${idx})">
+              <div>
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <span class="badge bg-light text-dark border extra-small fw-bold">${stay.tier || 'Business Stay'}</span>
+                  <span class="badge bg-warning-subtle text-warning-emphasis fw-bold">★ ${stay.star_rating || 4.5}</span>
+                </div>
+                <h6 class="fw-bold text-navy mb-1">${stay.name}</h6>
+                <div class="text-muted extra-small mb-2 text-truncate" title="${stay.address}">${stay.address || ''}</div>
+                
+                <div class="d-flex align-items-center gap-2 mb-3">
+                  <span class="badge bg-primary-subtle text-primary fw-bold">
+                    <i class="bi bi-geo-alt-fill me-1"></i>${stay.distance_km} km to office
+                  </span>
+                  <span class="extra-small text-secondary">
+                    🚶 ${stay.walk_mins || 12}m | 🚗 ${stay.drive_mins || 4}m
+                  </span>
+                </div>
+
+                <div class="mb-3">
+                  ${amenitiesChips}
+                </div>
+              </div>
+
+              <div class="pt-2 border-top">
+                <div class="d-flex justify-content-between align-items-baseline mb-2">
+                  <div>
+                    <span class="fs-5 fw-bold text-navy">₹${stay.price_per_night}</span>
+                    <span class="extra-small text-muted">/ night</span>
+                  </div>
+                  <div class="extra-small text-muted">
+                    Total: ₹${(stay.price_per_night || 2500) * (pkg.trip_params?.num_days || 3)}
+                  </div>
+                </div>
+
+                <div class="d-flex gap-1 flex-wrap">
+                  ${(stay.booking_links && stay.booking_links.booking_com) ? `
+                  <button type="button" class="btn btn-sm btn-primary extra-small px-2 fw-semibold" style="background: #003580; border-color: #003580;" title="Book directly on Booking.com" onclick="event.stopPropagation(); bookDashboardStay(${idx}, 'Booking.com');">
+                    <i class="bi bi-building me-1"></i>Booking.com
+                  </button>` : ''}
+                  <button type="button" class="btn btn-sm btn-outline-primary extra-small px-2 fw-semibold" title="Compare live rates on Google Hotels" onclick="event.stopPropagation(); bookDashboardStay(${idx}, 'Google Hotels');">
+                    <i class="bi bi-google me-1"></i>Google Hotels
+                  </button>
+                  ${(stay.booking_links && stay.booking_links.makemytrip) ? `
+                  <button type="button" class="btn btn-sm btn-outline-secondary extra-small px-2 fw-semibold" title="Book on MakeMyTrip" onclick="event.stopPropagation(); bookDashboardStay(${idx}, 'MakeMyTrip');">
+                    <i class="bi bi-box-arrow-up-right me-1"></i>MakeMyTrip
+                  </button>` : ''}
+                  <button type="button" class="btn btn-sm ${isSelected ? 'btn-turquoise' : 'btn-outline-secondary'} extra-small fw-bold px-2" onclick="event.stopPropagation(); selectStay(${idx});">
+                    ${isSelected ? 'Active' : 'Select'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 3. Commute & Routes
+    updateCommuteView(stays[_selectedStayIdx] || {}, hub, commute);
+
+    // 4. Schedule
+    renderSchedule(schedule);
+
+    // 5. Cafes & Emergencies
+    const cafesList = document.getElementById("smWorkCafesList");
+    if (cafesList) {
+      const cafes = hub.work_cafes || [];
+      cafesList.innerHTML = cafes.map(c => `
+        <div class="p-2 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+          <div>
+            <div class="fw-bold small text-navy">${c.name}</div>
+            <div class="extra-small text-muted">${c.dist_km} km away • Power Plugs: ${c.power_plugs}</div>
+          </div>
+          <span class="badge bg-success-subtle text-success fw-bold">${c.wifi_speed}</span>
+        </div>
+      `).join("");
+    }
+
+    const hosp = document.getElementById("smEmergencyHospital");
+    if (hosp) hosp.innerHTML = `<i class="bi bi-hospital me-1"></i> <strong>Hospital:</strong> ${hub.emergency?.hospital || 'National Emergency 112'}`;
+    const pharm = document.getElementById("smEmergencyPharmacy");
+    if (pharm) pharm.innerHTML = `<i class="bi bi-capsule me-1 text-primary"></i> <strong>Pharmacy:</strong> ${hub.emergency?.pharmacy || '24/7 MedPlus Pharmacy'}`;
+  }
+
+  function cleanCityName(rawCity) {
+    if (!rawCity || typeof rawCity !== 'string') return 'Bengaluru';
+    const str = rawCity.trim();
+    const low = str.toLowerCase();
+    const cityMap = {
+      'mumbai': 'Mumbai', 'bombay': 'Mumbai', 'bkc': 'Mumbai', 'bandra': 'Mumbai', 'kurla': 'Mumbai',
+      'delhi': 'Delhi', 'new delhi': 'Delhi', 'ncr': 'Delhi', 'gurgaon': 'Gurugram', 'gurugram': 'Gurugram', 'noida': 'Noida',
+      'bengaluru': 'Bengaluru', 'bangalore': 'Bengaluru', 'whitefield': 'Bengaluru', 'manyata': 'Bengaluru', 'hebbal': 'Bengaluru',
+      'hyderabad': 'Hyderabad', 'hitec': 'Hyderabad', 'cyberabad': 'Hyderabad',
+      'pune': 'Pune', 'hinjewadi': 'Pune',
+      'chennai': 'Chennai', 'tidel': 'Chennai',
+      'kolkata': 'Kolkata', 'jaipur': 'Jaipur', 'goa': 'Goa',
+      'chikmagalur': 'Chikmagalur', 'chikkamagaluru': 'Chikmagalur', 'chickmagalur': 'Chikmagalur',
+      'mysore': 'Mysore', 'mysuru': 'Mysore', 'coorg': 'Coorg', 'ooty': 'Ooty', 'manali': 'Manali'
+    };
+    for (const [kw, canon] of Object.entries(cityMap)) {
+      const regex = new RegExp('\\b' + kw + '\\b', 'i');
+      if (regex.test(low)) {
+        return canon;
+      }
+    }
+    let clean = str.replace(/\s*\([^)]*\)/g, '').trim();
+    if (clean.includes(',')) {
+      const parts = clean.split(',').map(p => p.trim()).filter(Boolean);
+      if (parts.length > 0) clean = parts[parts.length - 1];
+    }
+    return clean || 'Bengaluru';
+  }
+
+  function buildSearchQuery(hotelName, cleanCity) {
+    if (!hotelName) return cleanCity;
+    const hClean = hotelName.replace(/\s*\([^)]*\)/g, '').trim();
+    const hLow = hClean.toLowerCase();
+    const cLow = cleanCity.toLowerCase();
+    
+    const aliases = {
+      'bengaluru': ['bengaluru', 'bangalore', 'blr'],
+      'mumbai': ['mumbai', 'bombay', 'bkc'],
+      'gurugram': ['gurugram', 'gurgaon'],
+      'chennai': ['chennai', 'madras'],
+      'kolkata': ['kolkata', 'calcutta'],
+      'mysore': ['mysore', 'mysuru'],
+      'chikmagalur': ['chikmagalur', 'chikkamagaluru', 'chickmagalur'],
+      'delhi': ['delhi', 'new delhi']
+    };
+    const cityAliases = aliases[cLow] || [cLow];
+    const alreadyHasCity = cityAliases.some(alias => hLow.includes(alias));
+    
+    if (alreadyHasCity) {
+      return hClean;
+    }
+    return `${hClean}, ${cleanCity}`;
+  }
+
+  function getDashboardStayDates() {
+    const startDateInput = document.getElementById("smStartDate");
+    const daysSelect = document.getElementById("smDays");
+
+    let sDateStr = (startDateInput && startDateInput.value ? startDateInput.value.trim() : '') ||
+                   (_currentSmPackage?.trip_params?.start_date ? String(_currentSmPackage.trip_params.start_date).slice(0, 10) : '') ||
+                   '';
+
+    let sDate = null;
+    if (sDateStr && sDateStr.includes('-')) {
+      const parts = sDateStr.split('-').map(Number);
+      if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+        sDate = new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+    }
+    if (!sDate || isNaN(sDate.getTime())) {
+      sDate = new Date();
+      sDate.setDate(sDate.getDate() + 3);
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (sDate < today) {
+      sDate = new Date();
+      sDate.setDate(sDate.getDate() + 3);
+    }
+
+    let numDays = 3;
+    if (daysSelect && daysSelect.value) {
+      numDays = Math.max(1, parseInt(daysSelect.value) || 3);
+    } else if (_currentSmPackage?.trip_params?.num_days) {
+      numDays = Math.max(1, parseInt(_currentSmPackage.trip_params.num_days) || 3);
+    }
+
+    const eDate = new Date(sDate.getFullYear(), sDate.getMonth(), sDate.getDate() + numDays);
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const sIso = `${sDate.getFullYear()}-${pad(sDate.getMonth() + 1)}-${pad(sDate.getDate())}`;
+    const eIso = `${eDate.getFullYear()}-${pad(eDate.getMonth() + 1)}-${pad(eDate.getDate())}`;
+    const sMmt = `${pad(sDate.getMonth() + 1)}${pad(sDate.getDate())}${sDate.getFullYear()}`;
+    const eMmt = `${pad(eDate.getMonth() + 1)}${pad(eDate.getDate())}${eDate.getFullYear()}`;
+
+    return { sIso, eIso, sMmt, eMmt, numDays };
+  }
+
+  function bookDashboardStay(idx, provider) {
+    if (!_currentSmPackage) return;
+    const stay = (_currentSmPackage.stays || [])[idx] || {};
+    const hotelName = (stay.name || '').trim();
+    const rawCity = _currentSmPackage.city || (_currentSmPackage.work_hub && _currentSmPackage.work_hub.city) || 'Bengaluru';
+    const cleanCity = cleanCityName(rawCity);
+    const query = buildSearchQuery(hotelName, cleanCity);
+    const { sIso, eIso } = getDashboardStayDates();
+    const bl = stay.booking_links || {};
+
+    let targetUrl = '';
+    if (provider === 'Booking.com' && bl.booking_com) {
+      targetUrl = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(query)}&checkin=${sIso}&checkout=${eIso}&group_adults=1&no_rooms=1`;
+    } else if (provider === 'MakeMyTrip' && bl.makemytrip) {
+      targetUrl = bl.makemytrip;
+    } else {
+      targetUrl = `https://www.google.com/travel/search?q=${encodeURIComponent(query + (hotelName ? '' : ' hotels'))}&dates=${sIso},${eIso}`;
+    }
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  function selectStay(idx) {
+    _selectedStayIdx = idx;
+    if (!_currentSmPackage) return;
+    const stays = _currentSmPackage.stays || [];
+    const stay = stays[idx] || {};
+    const hub = _currentSmPackage.work_hub || {};
+
+    // Calculate synthetic commute for the newly selected stay
+    const distKm = stay.distance_km || 1.2;
+    const driveMins = Math.max(3, Math.round(distKm * 4));
+    const peakMins = driveMins + 10;
+    const walkMins = stay.walk_mins || Math.round(distKm * 12);
+    const cabFareLow = Math.max(80, Math.round(60 + (distKm * 14)));
+    const cabFareHigh = Math.round(cabFareLow * 1.3);
+
+    const updatedCommute = {
+      distance_km: distKm,
+      normal_commute_mins: driveMins,
+      peak_commute_mins: peakMins,
+      walk_mins: walkMins,
+      is_walkable: distKm <= 1.8,
+      gmaps_url: `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(stay.name + ', ' + stay.address)}&destination=${encodeURIComponent(hub.name + ', ' + hub.city)}&travelmode=driving`,
+      modes: {
+        cab: {
+          name: "Uber / Ola / Rapid Cab",
+          fare_range: `₹${cabFareLow} – ₹${cabFareHigh}`,
+          duration_str: `${driveMins}–${peakMins} mins`,
+          tip: "Dedicated pickup at hotel porch. Book 5 mins before leaving room."
+        },
+        metro: {
+          name: "Metro Transit",
+          station: hub.nearest_metro || "Nearest Metro",
+          fare_str: "₹15 – ₹30",
+          tip: "Zero traffic delays. Recommended during evening peak rush."
+        },
+        auto: {
+          name: "Auto Rickshaw",
+          fare_range: `₹${Math.max(35, Math.round(30 + (distKm * 15)))} – ₹${Math.max(55, Math.round(50 + (distKm * 15)))}`,
+          duration_str: `${driveMins + 2} mins`,
+          tip: "Quickest for hops under 3 km. Available at hotel gate."
+        },
+        walking: {
+          name: "Pedestrian Walk",
+          duration_str: `${walkMins} mins`,
+          feasible: distKm <= 1.8,
+          tip: distKm <= 1.8 ? "Footpaths available. Great refreshing morning walk." : "Over 2 km; taking a cab or auto is recommended."
+        }
+      },
+      nav_steps: [
+        `Depart from ${stay.name} toward main road`,
+        `Head straight toward ${hub.name} main gate`,
+        `Arrive at ${hub.name} visitor security / main porch`
+      ]
+    };
+
+    _currentSmPackage.selected_stay = stay;
+    _currentSmPackage.commute = updatedCommute;
+
+    renderStayManager(_currentSmPackage);
+  }
+
+  function updateCommuteView(stay, hub, commute) {
+    const originStay = document.getElementById("smRouteOriginStay");
+    const destHub = document.getElementById("smRouteDestHub");
+    const distBadge = document.getElementById("smCommuteDistanceBadge");
+    const gmapsBtn = document.getElementById("smGmapsDirectBtn");
+    const modesRow = document.getElementById("smCommuteModesRow");
+    const navSteps = document.getElementById("smNavStepsList");
+
+    if (originStay) originStay.innerText = stay.name || "Hotel";
+    if (destHub) destHub.innerText = hub.name || "Workplace";
+    if (distBadge) distBadge.innerHTML = `<i class="bi bi-speedometer2 me-1"></i> ${commute.distance_km || 1.1} km (${commute.normal_commute_mins || 6}m drive / ${commute.walk_mins || 15}m walk)`;
+    if (gmapsBtn) gmapsBtn.href = commute.gmaps_url || "#";
+
+    if (modesRow) {
+      const modes = commute.modes || {};
+      modesRow.innerHTML = `
+        <div class="col-md-3 col-6">
+          <div class="commute-mode-tile">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold text-navy"><i class="bi bi-car-front-fill me-1 text-primary"></i> Cab (Uber/Ola)</span>
+              <span class="badge bg-primary-subtle text-primary extra-small">${modes.cab?.fare_range || '₹100–₹150'}</span>
+            </div>
+            <div class="small fw-semibold text-secondary mb-1">⏱ ${modes.cab?.duration_str || '10 mins'}</div>
+            <div class="extra-small text-muted">${modes.cab?.tip || 'Hotel pickup'}</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="commute-mode-tile">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold text-navy"><i class="bi bi-train-front-fill me-1 text-success"></i> Metro</span>
+              <span class="badge bg-success-subtle text-success extra-small">₹20</span>
+            </div>
+            <div class="small fw-semibold text-secondary mb-1 text-truncate" title="${modes.metro?.station || ''}">🚇 ${modes.metro?.station || 'Metro'}</div>
+            <div class="extra-small text-muted">${modes.metro?.tip || 'Zero traffic'}</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="commute-mode-tile">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold text-navy"><i class="bi bi-ev-front me-1 text-warning"></i> Auto</span>
+              <span class="badge bg-warning-subtle text-warning extra-small">${modes.auto?.fare_range || '₹50'}</span>
+            </div>
+            <div class="small fw-semibold text-secondary mb-1">⏱ ${modes.auto?.duration_str || '8 mins'}</div>
+            <div class="extra-small text-muted">${modes.auto?.tip || 'Quick hop'}</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="commute-mode-tile">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold text-navy"><i class="bi bi-person-walking me-1 text-info"></i> Walk</span>
+              <span class="badge ${commute.is_walkable ? 'bg-info-subtle text-info' : 'bg-secondary-subtle text-secondary'} extra-small">
+                ${commute.is_walkable ? 'Walkable' : 'Long Walk'}
+              </span>
+            </div>
+            <div class="small fw-semibold text-secondary mb-1">⏱ ${modes.walking?.duration_str || '15 mins'}</div>
+            <div class="extra-small text-muted">${modes.walking?.tip || 'Healthy walk'}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (navSteps) {
+      const steps = commute.nav_steps || [];
+      navSteps.innerHTML = steps.map((st, i) => `
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="badge rounded-circle bg-secondary text-white" style="width: 18px; height: 18px; font-size: 0.65rem; display: inline-flex; align-items: center; justify-content: center;">${i+1}</span>
+          <span>${st}</span>
+        </div>
+      `).join("");
+    }
+  }
+
+  let _activeDayScheduleIdx = 0;
+  function renderSchedule(days) {
+    const pills = document.getElementById("smScheduleDayPills");
+    const timeline = document.getElementById("smScheduleTimeline");
+    if (!days || !days.length) return;
+
+    if (pills) {
+      pills.innerHTML = days.map((d, i) => `
+        <button type="button" class="btn btn-sm ${i === _activeDayScheduleIdx ? 'btn-navy text-white' : 'btn-outline-secondary'}" onclick="setScheduleDay(${i})">
+          Day ${d.day_number}
+        </button>
+      `).join("");
+    }
+
+    if (timeline) {
+      const curDay = days[_activeDayScheduleIdx] || days[0];
+      timeline.innerHTML = (curDay.items || []).map(item => {
+        let highlightClass = "";
+        let icon = "bi-circle";
+        if (item.type === "work") { highlightClass = "work-highlight"; icon = "bi-briefcase-fill text-primary"; }
+        else if (item.type === "commute") { highlightClass = "commute-highlight"; icon = "bi-car-front-fill text-warning"; }
+        else if (item.type === "stay") { icon = "bi-cup-hot text-turquoise"; }
+        else if (item.type === "food") { icon = "bi-egg-fried text-success"; }
+
+        return `
+          <div class="schedule-item-row ${highlightClass}">
+            <div class="time-badge">${item.time}</div>
+            <div class="flex-grow-1">
+              <div class="fw-bold small text-navy"><i class="bi ${icon} me-1"></i> ${item.activity}</div>
+              <div class="extra-small text-muted">${item.location} • ${item.notes}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  function setScheduleDay(idx) {
+    _activeDayScheduleIdx = idx;
+    if (_currentSmPackage) {
+      renderSchedule(_currentSmPackage.schedule || []);
+    }
+  }
+
+  async function saveStayManagerTrip() {
+    if (!_currentSmPackage) {
+      alert("Please search and select a stay first.");
+      return;
+    }
+    const btn = document.getElementById("btnSaveWorkTrip");
+    const spinner = document.getElementById("smSaveSpinner");
+    const icon = document.getElementById("smSaveIcon");
+
+    if (spinner) spinner.classList.remove("d-none");
+    if (icon) icon.classList.add("d-none");
+    if (btn) btn.disabled = true;
+
+    try {
+      const res = await fetch("/api/stay-manager/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ package: _currentSmPackage })
+      });
+      const data = await res.json();
+      if (data && data.success && data.trip_id) {
+        alert("🎉 Work Trip Dossier saved successfully! Opening trip view...");
+        window.location.href = data.redirect_url || `/planner/${data.trip_id}`;
+      } else {
+        alert("Failed to save trip. Please try again.");
+      }
+    } catch (err) {
+      console.error("[StayManager] Save error:", err);
+      alert("Error saving trip. Check connection.");
+    } finally {
+      if (spinner) spinner.classList.add("d-none");
+      if (icon) icon.classList.remove("d-none");
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function shareStayManagerWhatsApp() {
+    if (!_currentSmPackage) return;
+    const pkg = _currentSmPackage;
+    const hub = pkg.work_hub || {};
+    const stay = pkg.selected_stay || {};
+    const commute = pkg.commute || {};
+
+    let text = `💼 *Yatrika Work Trip & Stay Plan*\n`;
+    text += `🏢 *Work Hub:* ${hub.name || ''} (${hub.city || ''})\n`;
+    text += `🏨 *Stay:* ${stay.name || ''} (★${stay.star_rating || 4.5})\n`;
+    text += `📍 *Distance:* ${commute.distance_km || 1.1} km to office (${commute.normal_commute_mins || 6}m commute)\n`;
+    text += `🚕 *Cab Fare:* ${commute.modes?.cab?.fare_range || '₹100–₹150'}\n`;
+    text += `⚠️ *Peak Traffic Rush:* ${hub.peak_traffic_window || '08:30 AM – 10:15 AM'}\n`;
+    text += `🗺️ *Google Maps Nav:* ${commute.gmaps_url || ''}\n`;
+    text += `⚡ _Generated by Yatrika Stay Manager_`;
+
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, "_blank");
+  }
+
+  // ── DASHBOARD TAB SWITCHER (Vacation Studio vs Stay Manager Hub) ──
+  window.switchDashboardTab = function(tab, scrollToSection = false) {
+    const itinPane = document.getElementById('tab-itinerary-content');
+    const stayPane = document.getElementById('tab-staymanager-content');
+    const itinBtn = document.getElementById('tab-itinerary-btn');
+    const stayBtn = document.getElementById('tab-staymanager-btn');
+
+    if (tab === 'staymanager') {
+      if (itinPane) itinPane.classList.add('d-none');
+      if (stayPane) stayPane.classList.remove('d-none');
+      if (itinBtn) itinBtn.classList.remove('active');
+      if (stayBtn) stayBtn.classList.add('active');
+      try {
+        history.replaceState(null, '', window.location.pathname + '?tab=stay-manager#stay-manager');
+      } catch (e) {}
+      if (scrollToSection) {
+        setTimeout(() => {
+          const target = document.getElementById('stay-manager');
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 50);
+      }
+    } else {
+      if (itinPane) itinPane.classList.remove('d-none');
+      if (stayPane) stayPane.classList.add('d-none');
+      if (itinBtn) itinBtn.classList.add('active');
+      if (stayBtn) stayBtn.classList.remove('active');
+      try {
+        history.replaceState(null, '', window.location.pathname);
+      } catch (e) {}
+    }
+  };
+
+  // Preload & Route Detection on load
+  document.addEventListener("DOMContentLoaded", () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const hash = window.location.hash;
+
+    // Set checkin date: check URL param or default to 3 days from now
+    const dateInput = document.getElementById("smStartDate");
+    const dateParam = urlParams.get("start_date") || urlParams.get("date") || urlParams.get("checkin");
+    if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+      if (dateInput) dateInput.value = dateParam;
+    } else if (dateInput && !dateInput.value) {
+      const d = new Date();
+      d.setDate(d.getDate() + 3);
+      const pad = (n) => String(n).padStart(2, '0');
+      dateInput.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    // Check if loaded with tab=stay-manager or #stay-manager
+    if (urlParams.get('tab') === 'stay-manager' || hash === '#stay-manager') {
+      switchDashboardTab('staymanager', true);
+    }
+
+    // Automatically perform initial search for Manyata Tech Park
+    setTimeout(searchStayManager, 300);
+  });
+
 </script>
 {% endblock %}
 

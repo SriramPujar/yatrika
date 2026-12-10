@@ -555,11 +555,33 @@ function toggleJourneyInputs() {
 }
 window.toggleJourneyInputs = toggleJourneyInputs;
 
+function _wizIsSamePlace(a, b) {
+  if (window.YatrikaPlaceUtils && window.YatrikaPlaceUtils.isSamePlace) {
+    return window.YatrikaPlaceUtils.isSamePlace(a, b);
+  }
+  const norm = (v) => String(v || '').replace(/\s*\([^)]*\)/g, '').split(',')[0].trim().toLowerCase()
+    .replace(/^bangalore$/, 'bengaluru').replace(/^mysuru$/, 'mysore').replace(/^bombay$/, 'mumbai')
+    .replace(/^new delhi$/, 'delhi').replace(/^cochin$/, 'kochi').replace(/^hubballi$/, 'hubli');
+  const ka = norm(a), kb = norm(b);
+  return Boolean(ka && kb && ka === kb);
+}
+
 function applyQuickEdits() {
   const dVal = document.getElementById('w_dest')?.value?.trim();
   const sVal = document.getElementById('w_source')?.value?.trim();
   const trav = document.getElementById('w_travelers')?.value;
   const bud = document.getElementById('w_budget_range')?.value;
+
+  const effDest = dVal || (typeof State !== 'undefined' ? State.dest : '');
+  const effSrc = sVal || (typeof State !== 'undefined' ? State.source : '');
+  if (effDest && effSrc && _wizIsSamePlace(effSrc, effDest)) {
+    if (typeof showToast === 'function') {
+      showToast(`⚠️ Starting city and destination cannot be the same (${effSrc} to ${effDest}). Choose a different city.`, 'warning');
+    } else {
+      alert(`Starting city and destination cannot be the same (${effSrc} to ${effDest}).`);
+    }
+    return;
+  }
 
   const numTrav = parseInt(trav) || 2;
   const numBud = parseFloat(bud) || 15000;
@@ -616,8 +638,15 @@ window.applyQuickEdits = applyQuickEdits;
 
 document.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
-  const dest = params.get('destination') || 'Coorg';
-  const source = params.get('source') || 'Bengaluru';
+  const paramDest = params.get('destination');
+  const paramSource = params.get('source');
+  const dest = paramDest || (typeof State !== 'undefined' && State.dest ? State.dest : 'Coorg');
+  let source = paramSource || (typeof State !== 'undefined' && State.source ? State.source : '');
+  if (!source) {
+    source = _wizIsSamePlace('Bengaluru', dest) ? 'Mysuru' : 'Bengaluru';
+  } else if (_wizIsSamePlace(source, dest)) {
+    source = _wizIsSamePlace('Bengaluru', dest) ? 'Mysuru' : 'Bengaluru';
+  }
   const startDate = params.get('start_date');
   const endDate = params.get('end_date');
   const days = params.get('days') || '3';

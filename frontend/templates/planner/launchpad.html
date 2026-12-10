@@ -390,7 +390,7 @@
             <div class="place-autocomplete-container" data-type="origin" id="originContainer">
               <div class="place-input-box origin-box">
                 <i class="bi bi-geo-alt text-muted"></i>
-                <input type="text" name="source" id="tripSource" class="place-text-input" placeholder="e.g. Bengaluru, Mumbai, Delhi..." value="{{ source or 'Bengaluru' }}" autocomplete="off" required />
+                <input type="text" name="source" id="tripSource" class="place-text-input" placeholder="e.g. Hubli, Bengaluru, Mumbai, Delhi..." value="{{ source or '' }}" autocomplete="off" required />
                 <button type="button" class="place-clear-btn d-none" title="Clear city"><i class="bi bi-x-lg"></i></button>
                 <div class="place-indicator-chip d-none"><span class="place-chip-badge"></span></div>
               </div>
@@ -406,7 +406,7 @@
             <div class="place-autocomplete-container" data-type="destination" id="destContainer">
               <div class="place-input-box">
                 <i class="bi bi-pin-map text-turquoise"></i>
-                <input type="text" name="destination" id="tripDestination" class="place-text-input" placeholder="Search destination (e.g. Coorg, Ooty, Hampi)..." value="{{ destination or 'Coorg' }}" autocomplete="off" required />
+                <input type="text" name="destination" id="tripDestination" class="place-text-input" placeholder="Search destination (e.g. Hampi, Coorg, Ooty)..." value="{{ destination or '' }}" autocomplete="off" required />
                 <button type="button" class="place-clear-btn d-none" title="Clear destination"><i class="bi bi-x-lg"></i></button>
                 <div class="place-indicator-chip d-none"><span class="place-chip-badge"></span></div>
               </div>
@@ -418,12 +418,17 @@
         <!-- Quick Destination Pills -->
         <div class="quick-hubs-bar">
           <span class="small fw-bold text-uppercase me-1" style="font-size: 0.68rem; color: #64748b; letter-spacing: 0.05em;">POPULAR:</span>
-          <button type="button" class="quick-hub-pill" onclick="selectQuickHub('Coorg', 'Bengaluru')">🌿 Coorg</button>
-          <button type="button" class="quick-hub-pill" onclick="selectQuickHub('Ooty', 'Bengaluru')">🌸 Ooty</button>
-          <button type="button" class="quick-hub-pill" onclick="selectQuickHub('Chikmagalur', 'Bengaluru')">☕ Chikmagalur</button>
-          <button type="button" class="quick-hub-pill" onclick="selectQuickHub('Hampi', 'Bengaluru')">🏛️ Hampi</button>
-          <button type="button" class="quick-hub-pill" onclick="selectQuickHub('South Goa', 'Mumbai')">🏖️ Goa</button>
-          <button type="button" class="quick-hub-pill" onclick="selectQuickHub('Munnar', 'Bengaluru')">🫖 Munnar</button>
+          <button type="button" class="quick-hub-pill" data-dest="Coorg" onclick="selectQuickHub('Coorg', 'Bengaluru')">🌿 Coorg</button>
+          <button type="button" class="quick-hub-pill" data-dest="Ooty" onclick="selectQuickHub('Ooty', 'Bengaluru')">🌸 Ooty</button>
+          <button type="button" class="quick-hub-pill" data-dest="Chikmagalur" onclick="selectQuickHub('Chikmagalur', 'Bengaluru')">☕ Chikmagalur</button>
+          <button type="button" class="quick-hub-pill" data-dest="Hampi" onclick="selectQuickHub('Hampi', 'Bengaluru')">🏛️ Hampi</button>
+          <button type="button" class="quick-hub-pill" data-dest="South Goa" onclick="selectQuickHub('South Goa', 'Mumbai')">🏖️ Goa</button>
+          <button type="button" class="quick-hub-pill" data-dest="Munnar" onclick="selectQuickHub('Munnar', 'Bengaluru')">🫖 Munnar</button>
+        </div>
+
+        <div id="launchpadValidationAlert" class="alert alert-warning py-2 px-3 small mb-3 d-none" role="alert" style="border-radius: 12px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a;">
+          <i class="bi bi-exclamation-triangle-fill me-1 text-warning"></i>
+          <span id="launchpadValidationMsg">Origin and destination cannot be the same place.</span>
         </div>
 
         <!-- Row 2: Dates & Travelers in Compact Strip -->
@@ -764,23 +769,87 @@
     if (perPersonDisp) perPersonDisp.textContent = `(₹${perPerson.toLocaleString('en-IN')}/person)`;
   }
 
+  function _lpSamePlace(a, b) {
+    if (window.YatrikaPlaceUtils && window.YatrikaPlaceUtils.isSamePlace) {
+      return window.YatrikaPlaceUtils.isSamePlace(a, b);
+    }
+    const norm = (v) => String(v || '').replace(/\s*\([^)]*\)/g, '').split(',')[0].trim().toLowerCase()
+      .replace(/^bangalore$/, 'bengaluru').replace(/^mysuru$/, 'mysore').replace(/^bombay$/, 'mumbai')
+      .replace(/^new delhi$/, 'delhi').replace(/^cochin$/, 'kochi').replace(/^hubballi$/, 'hubli');
+    const ka = norm(a), kb = norm(b);
+    return Boolean(ka && kb && ka === kb);
+  }
+
+  function showLaunchpadAlert(msg) {
+    const box = document.getElementById('launchpadValidationAlert');
+    const txt = document.getElementById('launchpadValidationMsg');
+    if (box && txt) {
+      txt.textContent = msg;
+      box.classList.remove('d-none');
+    }
+  }
+
+  function hideLaunchpadAlert() {
+    document.getElementById('launchpadValidationAlert')?.classList.add('d-none');
+  }
+
+  function syncLaunchpadQuickPills() {
+    const src = (document.getElementById('tripSource')?.value || '').trim();
+    document.querySelectorAll('.quick-hub-pill[data-dest]').forEach(btn => {
+      const same = Boolean(src && _lpSamePlace(src, btn.dataset.dest));
+      btn.classList.toggle('d-none', same);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const srcInp = document.getElementById('tripSource');
+    const dstInp = document.getElementById('tripDestination');
+    srcInp?.addEventListener('input', () => { hideLaunchpadAlert(); syncLaunchpadQuickPills(); });
+    srcInp?.addEventListener('change', () => { hideLaunchpadAlert(); syncLaunchpadQuickPills(); });
+    dstInp?.addEventListener('input', hideLaunchpadAlert);
+    dstInp?.addEventListener('change', hideLaunchpadAlert);
+    syncLaunchpadQuickPills();
+  });
+
   function selectQuickHub(dest, src) {
+    hideLaunchpadAlert();
     const destInp = document.getElementById('tripDestination');
     const srcInp = document.getElementById('tripSource');
 
     if (destInp) {
       destInp.value = dest;
       destInp.dispatchEvent(new Event('input', { bubbles: true }));
+      destInp.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    if (srcInp && src) {
-      srcInp.value = src;
-      srcInp.dispatchEvent(new Event('input', { bubbles: true }));
+    if (srcInp && src && (!srcInp.value.trim() || _lpSamePlace(srcInp.value, dest) || srcInp.value.trim().toLowerCase() === 'bengaluru')) {
+      if (!_lpSamePlace(src, dest)) {
+        srcInp.value = src;
+        srcInp.dispatchEvent(new Event('input', { bubbles: true }));
+        srcInp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     }
+    syncLaunchpadQuickPills();
   }
 
   function validateInputs() {
+    hideLaunchpadAlert();
+    const srcInp = document.getElementById('tripSource');
     const destInp = document.getElementById('tripDestination');
-    if (!destInp || !destInp.value.trim()) {
+    const destVal = destInp ? destInp.value.trim() : '';
+    const srcVal = srcInp ? srcInp.value.trim() : '';
+
+    if (!destVal) {
+      if (destInp) destInp.focus();
+      showLaunchpadAlert('Please enter a destination to plan your trip.');
+      return false;
+    }
+    if (!srcVal) {
+      if (srcInp) srcInp.focus();
+      showLaunchpadAlert('Please select a starting city (Origin) different from your destination.');
+      return false;
+    }
+    if (_lpSamePlace(srcVal, destVal)) {
+      showLaunchpadAlert(`Same place to same place (${srcVal} to ${destVal}) is not allowed. Please choose a different starting city or destination.`);
       if (destInp) destInp.focus();
       return false;
     }
@@ -791,7 +860,7 @@
   function submitExpressAI() {
     if (!validateInputs()) return;
     const dest = document.getElementById('tripDestination').value.trim();
-    const source = document.getElementById('tripSource').value.trim() || 'Bengaluru';
+    const source = document.getElementById('tripSource').value.trim();
     const days = document.getElementById('tripDays').value || 3;
     const travelers = document.getElementById('tripTravelers').value || 2;
     const budget = document.getElementById('tripBudget').value || 30000;
@@ -848,7 +917,7 @@
   function submitStepStudio() {
     if (!validateInputs()) return;
     const dest = document.getElementById('tripDestination').value.trim();
-    const source = document.getElementById('tripSource').value.trim() || 'Bengaluru';
+    const source = document.getElementById('tripSource').value.trim();
     const startDate = document.getElementById('tripStartDate').value;
     const endDate = document.getElementById('tripEndDate').value;
     const days = document.getElementById('tripDays').value || 3;

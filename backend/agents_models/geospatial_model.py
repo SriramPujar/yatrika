@@ -15,39 +15,67 @@ class GeospatialTransitModel:
         self.osrm_url = osrm_url
 
     def calculate_door_to_door_transit(self, source: str, destination: str, stay_info: dict,
-                                      travelers: int = 2, selected_mode: str = "train") -> dict:
+                                      travelers: int = 2, selected_mode: str = "train",
+                                      travel_date: str = "") -> dict:
         """
-        Calculates transit from source city directly to Base Camp stay entrance.
-        Leverages Ixigo multimodal engine with IRCTC trains, RTC buses, and road connectors.
+        Calculates transit from source city directly to Base Camp stay entrance
+        using live + calibrated fares across flights, trains, buses, and cabs.
         """
         transit_calc = calculate_intercity_transit(
             source=source,
             dest=destination,
             selected_mode=selected_mode,
             travelers=travelers,
-            selected_class="standard",
+            selected_class=None,
             total_budget=25000,
-            travel_style="adventure"
+            travel_style="adventure",
+            travel_date=travel_date,
         )
 
-        best_option = transit_calc.get("primary_mode", {})
-        all_modes = transit_calc.get("all_modes", {})
+        chosen = transit_calc.get("chosen_details") or {}
+        all_modes = transit_calc.get("all_options") or {}
+        dist_km = float(transit_calc.get("distance_km") or chosen.get("distance_km") or 0.0)
+        trav = max(1, int(travelers or 1))
 
+        total_cost = float(chosen.get("total_cost") or transit_calc.get("transit_cost") or 0.0)
+        per_seat = chosen.get("fare_per_traveler") or chosen.get("min_fare_per_seat")
+        if per_seat is None:
+            per_seat = (total_cost / trav) if chosen.get("mode") in ("train", "bus", "flight") else total_cost
+        per_seat_int = int(round(float(per_seat)))
+        total_int = int(round(total_cost))
+
+        # Parse accurate duration hours from chosen transit option
+        dur_str = chosen.get("travel_duration") or "5h 30m"
+        dur_hours = chosen.get("total_transit_hours")
+        if dur_hours is None:
+            import re as _re
+            m_dur = _re.match(r"(\d+)\s*h(?:\s*(\d+)\s*m)?", str(dur_str))
+            if m_dur:
+                dur_hours = round(int(m_dur.group(1)) + (int(m_dur.group(2) or 0) / 60.0), 1)
+            else:
+                dur_hours = round(dist_km / 50.0, 1) if dist_km else 0.0
+
+        car_opt = all_modes.get("car") or {}
         return {
             "source": source.title(),
             "destination": destination.title(),
+            "same_place": bool(transit_calc.get("same_place", False)),
             "stay_name": stay_info.get("name", "Base Camp"),
             "stay_address": stay_info.get("address", ""),
-            "selected_mode": selected_mode,
-            "estimated_fare_inr": best_option.get("total_fare", 1250),
-            "duration_str": best_option.get("total_duration", "5h 30m"),
-            "carbon_kg": best_option.get("carbon_kg", 24.5),
-            "legs": best_option.get("legs", []),
+            "selected_mode": chosen.get("mode") or selected_mode,
+            "distance_km": round(dist_km, 1),
+            "estimated_fare_inr": per_seat_int,
+            "estimated_total_fare_inr": total_int,
+            "duration_str": dur_str,
+            "duration_hours": dur_hours,
+            "live_fare_synced": True,
+            "carbon_kg": chosen.get("carbon_kg", 24.5),
+            "legs": chosen.get("multimodal_legs") or chosen.get("legs", []),
             "all_options": all_modes,
             "fuel_and_tolls": {
-                "petrol_rate_inr": 102.86,
-                "estimated_tolls_inr": 340,
-                "highway_route": f"NH-75 / State Highway connecting to {destination.title()}"
+                "petrol_rate_inr": car_opt.get("fuel_price_per_l", 102.86),
+                "estimated_tolls_inr": car_opt.get("toll_charges", round(dist_km * 1.25)),
+                "highway_route": f"Highway Corridor connecting {source.title()} to {destination.title()}"
             }
         }
 

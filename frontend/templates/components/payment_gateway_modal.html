@@ -1,0 +1,422 @@
+<!-- ══════════════════════════════════════════════════════════════════════
+     YATRIKA SECURED PAYMENT GATEWAY MODAL (Unified Indian Checkout)
+     Supports UPI (Instant Dynamic QR & VPA), Cards (Visa/Mastercard/RuPay),
+     NetBanking (Top 6 Indian Banks + All Banks), 256-Bit SSL Encryption,
+     Live 10-Minute Session Countdown, and Confirmed Booking Voucher.
+     ══════════════════════════════════════════════════════════════════════ -->
+
+<div class="modal fade" id="yatrikaPaymentGatewayModal" tabindex="-1" aria-labelledby="ypgModalTitle" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-2xl rounded-4 overflow-hidden" style="background: #FFFFFF;">
+      
+      <!-- ── MODAL HEADER ── -->
+      <div class="modal-header text-white px-4 py-3" style="background: linear-gradient(135deg, #07192F 0%, #0D2847 100%); border-bottom: 2px solid #0062FF;">
+        <div class="d-flex align-items-center gap-2">
+          <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: rgba(0, 98, 255, 0.2); border: 1.5px solid #0062FF;">
+            <i class="bi bi-shield-lock-fill text-turquoise fs-5"></i>
+          </div>
+          <div>
+            <h5 class="modal-title fw-bold mb-0 text-white" id="ypgModalTitle" style="font-size: 1.15rem; letter-spacing: -0.02em;">
+              Yatrika Direct Booking &amp; Reservation Hub
+            </h5>
+            <div class="d-flex align-items-center gap-2 extra-small text-white-50">
+              <span><i class="bi bi-shield-check text-success me-1"></i>Direct In-Website Reservation</span>
+              <span>•</span>
+              <span class="badge bg-success-subtle text-success border border-success-subtle extra-small py-0 px-1">RBI &amp; NPCI Verified</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <!-- ── SESSION EXPIRY TIMER PROGRESS BAR ── -->
+      <div class="progress" style="height: 3px; border-radius: 0; background: #E2E8F0;">
+        <div id="ypgTimerBar" class="progress-bar bg-success transition-all" role="progressbar" style="width: 100%;"></div>
+      </div>
+
+      <!-- ── MODAL BODY ── -->
+      <div class="modal-body p-0">
+
+        <!-- ╔══════════════════════════════════════════════════════════╗
+             ║ VIEW 1: ACTIVE CHECKOUT SESSION                          ║
+             ╚══════════════════════════════════════════════════════════╝ -->
+        <div id="ypgCheckoutView" class="p-4">
+          
+          <!-- Top Row: Order ID & Countdown Timer -->
+          <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom flex-wrap gap-2">
+            <div class="small text-muted">
+              Order Ref: <span class="fw-bold font-monospace text-dark" id="ypgOrderId">ORD_YAT_2026_INIT</span>
+            </div>
+            <div class="d-flex align-items-center gap-1 extra-small fw-bold text-danger bg-danger-subtle px-2 py-1 rounded-pill border border-danger-subtle">
+              <i class="bi bi-clock-history"></i> Session Expires in: <span id="ypgTimer" class="font-monospace ms-1">10:00</span>
+            </div>
+          </div>
+
+          <div class="row g-4">
+            
+            <!-- ── LEFT COLUMN: ITEM SUMMARY & PRICE BREAKDOWN (42%) ── -->
+            <div class="col-lg-5">
+              <div class="p-3 rounded-4 h-100 d-flex flex-column" style="background: #F8FAFC; border: 1.5px solid #E2E8F0;">
+                
+                <!-- Category Badge -->
+                <div class="mb-2">
+                  <span id="ypgItemTypeBadge" class="badge rounded-pill px-3 py-1 fw-bold" style="background: #EFF6FF; color: #0062FF; border: 1px solid #BFDBFE;">
+                    <i class="bi bi-building me-1"></i>Hotel &amp; Stay
+                  </span>
+                </div>
+
+                <!-- Item Name & Provider -->
+                <h5 class="fw-bold text-dark mb-1" id="ypgItemName" style="line-height: 1.3;">Curated Base Camp Stay</h5>
+                <div class="small text-muted mb-3">
+                  <i class="bi bi-patch-check-fill text-turquoise me-1"></i>Fulfilled via <strong id="ypgProviderName" class="text-secondary">Yatrika Verified Partner</strong>
+                </div>
+
+                <!-- Fetched Location, Route & Schedule Details -->
+                <div class="p-2 rounded-3 mb-2" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
+                  <div class="extra-small fw-bold text-dark mb-1 d-flex align-items-center gap-1" id="ypgLocationRow">
+                    <i class="bi bi-geo-alt-fill text-danger"></i><span id="ypgLocation">Bengaluru ➔ Destination</span>
+                  </div>
+                  <div class="extra-small text-muted"><i class="bi bi-calendar-event me-1 text-primary"></i><span id="ypgDates">Dates: Flexible Window</span></div>
+                  <div class="extra-small text-muted mt-1"><i class="bi bi-people me-1 text-info"></i><span id="ypgTravelers">2 Travelers (Confirmed)</span></div>
+                </div>
+
+                <!-- 1-Click Copy Booking Details -->
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mb-2 extra-small py-1 fw-semibold d-flex align-items-center justify-content-center gap-1" id="ypgCopyDetailsBtn" onclick="copyYpgBookingDetails()">
+                  <i class="bi bi-clipboard me-1 text-primary"></i> <span id="ypgCopyBtnText">Copy Details to Clipboard</span>
+                </button>
+
+                <!-- Tariff Breakdown -->
+                <div class="mb-3">
+                  <div class="extra-small fw-bold text-uppercase text-muted mb-2">Itemized Fare Breakdown</div>
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-secondary">Base Tariff</span>
+                    <span class="fw-semibold text-dark" id="ypgBaseRate">₹3,500</span>
+                  </div>
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-secondary" id="ypgGstLabel">Taxes &amp; GST (12%)</span>
+                    <span class="fw-semibold text-dark" id="ypgGstAmount">₹420</span>
+                  </div>
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-secondary">Platform Convenience Fee</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle extra-small">₹0 Free</span>
+                  </div>
+                  <hr class="my-2" style="border-color: #CBD5E1;">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-bold text-dark">Total Payable Amount</span>
+                    <span class="fs-4 fw-extrabold text-turquoise" id="ypgTotalAmount">₹3,920</span>
+                  </div>
+                  <div class="extra-small text-muted text-end">Inclusive of all Indian government taxes</div>
+                </div>
+
+                <!-- Prefilled External Partner Direct Links -->
+                <div id="ypgExternalPartnersSection" class="mt-auto pt-2 border-top">
+                  <div class="extra-small fw-bold text-muted text-uppercase mb-2">Or Book on Partner Portal (Prefilled):</div>
+                  <div class="d-flex flex-column gap-1" id="ypgPartnerButtonsContainer">
+                    <a href="#" id="ypgPartnerGoogleBtn" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border extra-small text-start py-1 px-2 d-flex align-items-center justify-content-between">
+                      <span><i class="bi bi-google me-1 text-primary"></i>Google Hotels (All Rates)</span>
+                      <i class="bi bi-box-arrow-up-right extra-small text-muted"></i>
+                    </a>
+                    <a href="#" id="ypgPartnerMmtBtn" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border extra-small text-start py-1 px-2 d-flex align-items-center justify-content-between">
+                      <span><i class="bi bi-building me-1 text-danger"></i>MakeMyTrip</span>
+                      <i class="bi bi-box-arrow-up-right extra-small text-muted"></i>
+                    </a>
+                    <a href="#" id="ypgPartnerBcomBtn" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border extra-small text-start py-1 px-2 d-flex align-items-center justify-content-between">
+                      <span><i class="bi bi-globe2 me-1 text-primary"></i>Booking.com</span>
+                      <i class="bi bi-box-arrow-up-right extra-small text-muted"></i>
+                    </a>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            <!-- ── RIGHT COLUMN: DIRECT BOOKING & PAYMENT METHODS (58%) ── -->
+            <div class="col-lg-7">
+              
+              <!-- Payment Method Switcher Tabs -->
+              <div class="d-flex gap-1 p-1 rounded-3 mb-3 flex-wrap" style="background: #F1F5F9; border: 1px solid #CBD5E1;">
+                <button type="button" class="btn btn-sm flex-grow-1 fw-bold ypg-method-btn active" data-method="arrival" style="border-radius: 8px;">
+                  <i class="bi bi-cash-stack me-1 text-success"></i>Pay at Property
+                </button>
+                <button type="button" class="btn btn-sm flex-grow-1 fw-bold ypg-method-btn" data-method="upi" style="border-radius: 8px;">
+                  <i class="bi bi-qr-code me-1 text-primary"></i>UPI (Instant)
+                </button>
+                <button type="button" class="btn btn-sm flex-grow-1 fw-bold ypg-method-btn" data-method="card" style="border-radius: 8px;">
+                  <i class="bi bi-credit-card me-1 text-secondary"></i>Cards
+                </button>
+                <button type="button" class="btn btn-sm flex-grow-1 fw-bold ypg-method-btn" data-method="netbanking" style="border-radius: 8px;">
+                  <i class="bi bi-bank me-1 text-secondary"></i>Net Banking
+                </button>
+              </div>
+
+              <!-- ── TAB 0: PAY AT PROPERTY (Instant E-Voucher with Zero Advance) ── -->
+              <div id="ypgSection_arrival" class="ypg-method-section">
+                <div class="p-3 rounded-4 mb-3 text-center" style="background: #F0FDF4; border: 1.5px solid #BBF7D0;">
+                  <div class="fs-1 mb-1">🛎️</div>
+                  <div class="fw-bold text-success mb-1">Zero Advance Payment Required</div>
+                  <div class="extra-small text-muted">
+                    Your reservation is officially guaranteed under the Yatrika Verified Program. You can pay via UPI, Card, or Cash when you arrive at check-in.
+                  </div>
+                  <div class="badge bg-success-subtle text-success border border-success-subtle extra-small mt-2">
+                    <i class="bi bi-shield-check me-1"></i>Official Yatrika Confirmed E-Voucher &amp; PNR Issued Immediately
+                  </div>
+                </div>
+              </div>
+
+              <!-- ── TAB 1: UPI PAYMENT (Instant NPCI QR + VPA) ── -->
+              <div id="ypgSection_upi" class="ypg-method-section d-none">
+                
+                <!-- Live Dynamic QR Scanner Box -->
+                <div class="p-3 rounded-4 mb-3 text-center" style="background: #F8FAFC; border: 1.5px solid #E2E8F0;">
+                  <div class="d-flex justify-content-center mb-2" id="ypgQrContainer">
+                    <!-- Dynamic Vector SVG QR Inserted Here -->
+                  </div>
+                  <div class="extra-small fw-bold text-dark">Scan with any UPI App on your phone</div>
+                  <div class="d-flex justify-content-center gap-2 mt-2 flex-wrap">
+                    <span class="badge bg-white text-dark border extra-small px-2 py-1"><i class="bi bi-google text-primary me-1"></i>Google Pay</span>
+                    <span class="badge bg-white text-dark border extra-small px-2 py-1"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>PhonePe</span>
+                    <span class="badge bg-white text-dark border extra-small px-2 py-1"><i class="bi bi-wallet-fill text-info me-1"></i>Paytm</span>
+                    <span class="badge bg-white text-dark border extra-small px-2 py-1"><i class="bi bi-shield-check text-success me-1"></i>BHIM</span>
+                  </div>
+                </div>
+
+                <!-- Direct VPA Option -->
+                <div class="mb-3">
+                  <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1" for="ypgVpaInput">
+                    Or Enter UPI ID / VPA
+                  </label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-at text-muted"></i></span>
+                    <input type="text" class="form-control" id="ypgVpaInput" placeholder="mobile@okhdfcbank or user@upi" style="font-size: 0.9rem;">
+                  </div>
+                  <div id="ypgVpaFeedback" class="extra-small text-muted mt-1">Accepts GPay, PhonePe, Paytm, BHIM handles.</div>
+                </div>
+
+              </div>
+
+              <!-- ── TAB 2: CREDIT / DEBIT CARDS ── -->
+              <div id="ypgSection_card" class="ypg-method-section d-none">
+                <div class="mb-3">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label extra-small fw-bold text-muted text-uppercase mb-0" for="ypgCardNumber">
+                      Card Number
+                    </label>
+                    <span id="ypgCardBrandBadge" class="extra-small fw-bold text-muted">
+                      <i class="bi bi-credit-card me-1"></i>All Indian Cards
+                    </span>
+                  </div>
+                  <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-credit-card text-muted"></i></span>
+                    <input type="text" class="form-control font-monospace" id="ypgCardNumber" placeholder="4111 2222 3333 4444" maxlength="19" style="font-size: 0.95rem; letter-spacing: 0.05em;">
+                  </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                  <div class="col-7">
+                    <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1" for="ypgCardExpiry">
+                      Expiry Date
+                    </label>
+                    <input type="text" class="form-control text-center font-monospace" id="ypgCardExpiry" placeholder="MM/YY" maxlength="5" style="font-size: 0.9rem;">
+                  </div>
+                  <div class="col-5">
+                    <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1" for="ypgCardCvv">
+                      CVV / CVC
+                    </label>
+                    <input type="password" class="form-control text-center font-monospace" id="ypgCardCvv" placeholder="•••" maxlength="4" style="font-size: 0.9rem;">
+                  </div>
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1" for="ypgCardHolder">
+                    Cardholder Name
+                  </label>
+                  <input type="text" class="form-control" id="ypgCardHolder" placeholder="Name as printed on card" style="font-size: 0.9rem;">
+                </div>
+              </div>
+
+              <!-- ── TAB 3: NET BANKING ── -->
+              <div id="ypgSection_netbanking" class="ypg-method-section d-none">
+                <div class="extra-small fw-bold text-muted text-uppercase mb-2">Popular Indian Banks</div>
+                <div class="row g-2 mb-3">
+                  <div class="col-4">
+                    <button type="button" class="btn btn-outline-secondary w-100 py-2 extra-small fw-bold text-truncate" onclick="document.getElementById('ypgBankSelect').value='HDFC Bank'">
+                      🏛️ HDFC Bank
+                    </button>
+                  </div>
+                  <div class="col-4">
+                    <button type="button" class="btn btn-outline-secondary w-100 py-2 extra-small fw-bold text-truncate" onclick="document.getElementById('ypgBankSelect').value='State Bank of India (SBI)'">
+                      🏛️ SBI
+                    </button>
+                  </div>
+                  <div class="col-4">
+                    <button type="button" class="btn btn-outline-secondary w-100 py-2 extra-small fw-bold text-truncate" onclick="document.getElementById('ypgBankSelect').value='ICICI Bank'">
+                      🏛️ ICICI
+                    </button>
+                  </div>
+                  <div class="col-4">
+                    <button type="button" class="btn btn-outline-secondary w-100 py-2 extra-small fw-bold text-truncate" onclick="document.getElementById('ypgBankSelect').value='Axis Bank'">
+                      🏛️ Axis Bank
+                    </button>
+                  </div>
+                  <div class="col-4">
+                    <button type="button" class="btn btn-outline-secondary w-100 py-2 extra-small fw-bold text-truncate" onclick="document.getElementById('ypgBankSelect').value='Kotak Mahindra Bank'">
+                      🏛️ Kotak
+                    </button>
+                  </div>
+                  <div class="col-4">
+                    <button type="button" class="btn btn-outline-secondary w-100 py-2 extra-small fw-bold text-truncate" onclick="document.getElementById('ypgBankSelect').value='Punjab National Bank'">
+                      🏛️ PNB
+                    </button>
+                  </div>
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1" for="ypgBankSelect">
+                    Or Select Another Bank
+                  </label>
+                  <select class="form-select" id="ypgBankSelect" style="font-size: 0.9rem;">
+                    <option value="HDFC Bank" selected>HDFC Bank</option>
+                    <option value="State Bank of India (SBI)">State Bank of India (SBI)</option>
+                    <option value="ICICI Bank">ICICI Bank</option>
+                    <option value="Axis Bank">Axis Bank</option>
+                    <option value="Kotak Mahindra Bank">Kotak Mahindra Bank</option>
+                    <option value="Punjab National Bank">Punjab National Bank</option>
+                    <option value="Bank of Baroda">Bank of Baroda</option>
+                    <option value="Canara Bank">Canara Bank</option>
+                    <option value="Union Bank of India">Union Bank of India</option>
+                    <option value="IndusInd Bank">IndusInd Bank</option>
+                    <option value="Federal Bank">Federal Bank</option>
+                    <option value="IDFC FIRST Bank">IDFC FIRST Bank</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- ── CUSTOMER CONTACT DETAILS ── -->
+              <div class="pt-3 border-top mb-3">
+                <div class="row g-2">
+                  <div class="col-6">
+                    <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1" for="ypgCustomerName">Traveler Name</label>
+                    <input type="text" class="form-control form-control-sm" id="ypgCustomerName" value="Verified Traveler">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1" for="ypgCustomerPhone">Mobile (+91)</label>
+                    <input type="tel" class="form-control form-control-sm" id="ypgCustomerPhone" value="+91 98765 43210">
+                  </div>
+                </div>
+                <div class="mt-2">
+                  <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1" for="ypgCustomerEmail">E-Ticket / Voucher Email</label>
+                  <input type="email" class="form-control form-control-sm" id="ypgCustomerEmail" value="traveler@yatrika.in">
+                </div>
+              </div>
+
+              <!-- ── BIG PAY / CONFIRM BUTTON ── -->
+              <button type="button" id="ypgSubmitPayBtn" class="btn btn-primary w-100 py-3 rounded-3 fw-bold fs-6 shadow-sm d-flex align-items-center justify-content-center gap-2" style="background: linear-gradient(135deg, #0062FF 0%, #004ecc 100%); border: none;">
+                <i class="bi bi-shield-check fs-5"></i>
+                <span id="ypgSubmitBtnText">⚡ Confirm &amp; Book Inside Yatrika (<span id="ypgPayBtnAmount">₹3,920</span>)</span>
+              </button>
+
+              <div class="text-center mt-2 extra-small text-muted">
+                <i class="bi bi-check-circle-fill text-success me-1"></i>Instant confirmation &amp; official booking voucher issued immediately right on this page
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- ╔══════════════════════════════════════════════════════════╗
+             ║ VIEW 2: SECURE BANKING HANDSHAKE & PROCESSING            ║
+             ╚══════════════════════════════════════════════════════════╝ -->
+        <div id="ypgProcessingView" class="p-5 text-center d-none">
+          <div class="py-4">
+            <div class="spinner-border text-primary mb-4" role="status" style="width: 3.5rem; height: 3.5rem; border-width: 0.35rem;">
+              <span class="visually-hidden">Authorizing...</span>
+            </div>
+            <h4 class="fw-bold text-dark mb-2">Connecting to Secure Banking Gateway</h4>
+            <p class="text-muted small mb-4" id="ypgProcessingStatus">
+              Establishing 256-bit TLS link to NPCI / Bank Gateway...
+            </p>
+            <div class="progress mx-auto" style="height: 6px; max-width: 320px; border-radius: 999px;">
+              <div id="ypgProcessingProgress" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 33%;"></div>
+            </div>
+            <div class="extra-small text-muted mt-3">
+              <i class="bi bi-shield-lock-fill text-success me-1"></i>Please do not refresh or close this window
+            </div>
+          </div>
+        </div>
+
+        <!-- ╔══════════════════════════════════════════════════════════╗
+             ║ VIEW 3: CONFIRMED BOOKING VOUCHER (Success)              ║
+             ╚══════════════════════════════════════════════════════════╝ -->
+        <div id="ypgSuccessView" class="p-4 d-none">
+          
+          <!-- Success Header Banner -->
+          <div class="text-center p-4 rounded-4 mb-4 text-white" style="background: linear-gradient(135deg, #059669 0%, #047857 100%);">
+            <div class="display-5 mb-2">🎉</div>
+            <h4 class="fw-bold mb-1">Booking Confirmed &amp; Paid in Full</h4>
+            <div class="small text-white-50">Your travel reservation is officially secured with zero convenience fees.</div>
+          </div>
+
+          <!-- Official Boarding / Booking Voucher Card -->
+          <div class="p-4 rounded-4 mb-4" style="background: #F8FAFC; border: 2px dashed #CBD5E1;">
+            
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom flex-wrap gap-2">
+              <div>
+                <span class="badge bg-success-subtle text-success border border-success-subtle fw-bold px-3 py-1 extra-small">
+                  ✓ VERIFIED BOOKING VOUCHER
+                </span>
+                <div class="fs-4 fw-extrabold text-dark mt-1 font-monospace" id="ypgVoucherRef">
+                  YAT-BK-2026-XXXXX
+                </div>
+              </div>
+              <div class="text-end">
+                <div class="extra-small text-muted">Transaction ID</div>
+                <div class="small fw-bold font-monospace text-secondary" id="ypgVoucherTxn">TXN_UPI_XXXXXX</div>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <div class="extra-small text-muted">Reserved Item</div>
+                <div class="fw-bold text-dark fs-6" id="ypgVoucherItemName">The Tamara Coorg</div>
+                <div class="extra-small text-muted" id="ypgVoucherProvider">Yatrika Direct Verified Partner</div>
+              </div>
+              <div class="col-md-6">
+                <div class="extra-small text-muted">Traveler / Lead Guest</div>
+                <div class="fw-bold text-dark" id="ypgVoucherCustomer">Verified Traveler</div>
+                <div class="extra-small text-muted" id="ypgVoucherDates">Dates: Nov 28 - Dec 1, 2026</div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-3 d-flex justify-content-between align-items-center" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
+              <div>
+                <span class="extra-small text-muted">Payment Mode: <strong id="ypgVoucherMethod" class="text-dark">UPI INSTANT</strong></span>
+                <div class="extra-small text-success fw-bold"><i class="bi bi-check-all me-1"></i>Synced to Trip Expenses</div>
+              </div>
+              <div class="text-end">
+                <div class="extra-small text-muted">Amount Paid</div>
+                <div class="fs-4 fw-extrabold text-success" id="ypgVoucherAmount">₹3,920</div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Voucher Action Buttons -->
+          <div class="d-flex gap-2 flex-wrap justify-content-end">
+            <button type="button" class="btn btn-outline-secondary btn-sm px-3 rounded-pill fw-semibold" id="ypgVoucherPrintBtn">
+              <i class="bi bi-printer me-1"></i>Print Receipt
+            </button>
+            <button type="button" class="btn btn-success btn-sm px-3 rounded-pill fw-semibold" id="ypgVoucherWhatsAppBtn">
+              <i class="bi bi-whatsapp me-1"></i>Share on WhatsApp
+            </button>
+            <button type="button" class="btn btn-primary btn-sm px-4 rounded-pill fw-bold" id="ypgVoucherDoneBtn">
+              <i class="bi bi-check-lg me-1"></i>Done &amp; View Itinerary
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+</div>

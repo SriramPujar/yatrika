@@ -129,6 +129,66 @@
     }[tag] || tag));
   }
 
+  const PLACE_ALIAS_MAP = {
+    bangalore: 'bengaluru',
+    bengaluru: 'bengaluru',
+    blr: 'bengaluru',
+    sbc: 'bengaluru',
+    mysuru: 'mysore',
+    mysore: 'mysore',
+    mumbai: 'mumbai',
+    bombay: 'mumbai',
+    bom: 'mumbai',
+    delhi: 'delhi',
+    'new delhi': 'delhi',
+    'delhi ncr': 'delhi',
+    ncr: 'delhi',
+    gurgaon: 'gurugram',
+    gurugram: 'gurugram',
+    chennai: 'chennai',
+    madras: 'chennai',
+    kolkata: 'kolkata',
+    calcutta: 'kolkata',
+    kochi: 'kochi',
+    cochin: 'kochi',
+    ernakulam: 'kochi',
+    hubballi: 'hubli',
+    hubli: 'hubli',
+    mangaluru: 'mangalore',
+    mangalore: 'mangalore',
+    belagavi: 'belgaum',
+    belgaum: 'belgaum',
+    shivamogga: 'shivamogga',
+    shimoga: 'shivamogga',
+    pondicherry: 'puducherry',
+    puducherry: 'puducherry',
+    thiruvananthapuram: 'thiruvananthapuram',
+    trivandrum: 'thiruvananthapuram',
+    kozhikode: 'kozhikode',
+    calicut: 'kozhikode',
+    varanasi: 'varanasi',
+    kashi: 'varanasi',
+    banaras: 'varanasi',
+    madgaon: 'goa',
+    panaji: 'goa',
+    goa: 'goa'
+  };
+
+  function normalizePlaceKey(val) {
+    if (!val || typeof val !== 'string') return '';
+    let s = val.replace(/\s*\([^)]*\)/g, '').split(',')[0].trim().toLowerCase();
+    s = s.replace(/\s+/g, ' ');
+    return PLACE_ALIAS_MAP[s] || s;
+  }
+
+  function isSamePlace(a, b) {
+    const ka = normalizePlaceKey(a);
+    const kb = normalizePlaceKey(b);
+    return Boolean(ka && kb && ka === kb);
+  }
+
+  window.YatrikaPlaceUtils = { normalizePlaceKey, isSamePlace };
+
   // ── 4. Main Autocomplete Controller ────────────────────────────────
   class PlaceAutocomplete {
     constructor(container, options = {}) {
@@ -294,6 +354,16 @@
       });
     }
 
+    getCounterpartValue() {
+      const scope = this.container.closest('form') || document;
+      const oppositeType = this.type === 'destination' ? 'origin' : 'destination';
+      const oppositeContainer = scope.querySelector(`.place-autocomplete-container[data-type="${oppositeType}"]`);
+      const oppositeInput = oppositeContainer
+        ? (oppositeContainer.querySelector('.place-text-input') || oppositeContainer.querySelector('input[type="text"]'))
+        : null;
+      return (oppositeInput && oppositeInput.value) ? oppositeInput.value.trim() : '';
+    }
+
     render() {
       const q = (this.input.value || '').trim();
       if (this.type === 'destination') {
@@ -306,6 +376,7 @@
     // ── Destination Render ──────────────────────────────────────────
     renderDestinations(query) {
       const isSearch = query.length > 0;
+      const counterpartVal = this.getCounterpartValue();
       let matched = [];
 
       if (!isSearch) {
@@ -325,6 +396,11 @@
                  d.tag.toLowerCase().includes(ql) ||
                  d.tagline.toLowerCase().includes(ql);
         });
+      }
+
+      // Never show same place as Origin
+      if (counterpartVal) {
+        matched = matched.filter(d => !isSamePlace(d.cleanName, counterpartVal) && !isSamePlace(d.name, counterpartVal));
       }
 
       this.renderedItems = matched;
@@ -376,6 +452,14 @@
             </div>
           `;
         });
+      } else if (counterpartVal && isSearch && isSamePlace(query, counterpartVal)) {
+        html += `
+          <div class="p-3 text-center text-muted small">
+            <i class="bi bi-signpost-split fs-4 d-block mb-1 text-warning"></i>
+            <strong>"${escapeHTML(counterpartVal)}"</strong> is already selected as your Starting City.
+            <div class="mt-1 extra-small text-secondary">Same-city trips (e.g. ${escapeHTML(counterpartVal)} to ${escapeHTML(counterpartVal)}) are hidden — choose a different destination.</div>
+          </div>
+        `;
       } else {
         html += `
           <div class="p-3 text-center text-muted small">
@@ -435,6 +519,7 @@
     // ── Origin Render ────────────────────────────────────────────────
     renderOrigins(query) {
       const isSearch = query.length > 0;
+      const counterpartVal = this.getCounterpartValue();
       let matched = [];
 
       if (!isSearch) {
@@ -446,6 +531,11 @@
                  o.state.toLowerCase().includes(ql) ||
                  o.hub.toLowerCase().includes(ql);
         });
+      }
+
+      // Never show same place as Destination
+      if (counterpartVal) {
+        matched = matched.filter(o => !isSamePlace(o.name, counterpartVal));
       }
 
       let html = `
@@ -477,6 +567,14 @@
             </div>
           `;
         });
+      } else if (counterpartVal && isSearch && isSamePlace(query, counterpartVal)) {
+        html += `
+          <div class="p-3 text-center text-muted small">
+            <i class="bi bi-signpost-split fs-4 d-block mb-1 text-warning"></i>
+            <strong>"${escapeHTML(counterpartVal)}"</strong> is already selected as your Destination.
+            <div class="mt-1 extra-small text-secondary">Same-city routes are hidden — please select a different starting city.</div>
+          </div>
+        `;
       } else {
         html += `
           <div class="p-3 text-center text-muted small">
@@ -530,7 +628,15 @@
           });
           if (!res.ok) return;
           const geoResults = await res.json();
-          if (!geoResults || !geoResults.length) return;
+          const counterpartVal = this.getCounterpartValue();
+          const filteredGeo = (geoResults || []).filter(r => {
+            const shortName = (r.display_name || '').split(',')[0].trim();
+            return !counterpartVal || !isSamePlace(shortName, counterpartVal);
+          });
+          if (!filteredGeo.length) {
+            geoContainer.innerHTML = '';
+            return;
+          }
 
           let geoHtml = `
             <div class="rec-section-divider">
@@ -538,7 +644,7 @@
             </div>
           `;
 
-          geoResults.forEach(r => {
+          filteredGeo.forEach(r => {
             const shortName = r.display_name.split(',')[0].trim();
             const sub = r.display_name.split(',').slice(1, 4).join(', ').trim();
             geoHtml += `

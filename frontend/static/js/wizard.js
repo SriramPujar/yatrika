@@ -413,11 +413,36 @@ document.addEventListener('DOMContentLoaded', () => {
   initDateDefaults();
   initTransportStyle();
 
-  // Restore saved state only if URL did not specify a different destination
+  // Restore saved state only if URL did not specify a different destination or source
   const urlParams = new URLSearchParams(window.location.search);
   const urlDest = urlParams.get('destination');
+  const urlSource = urlParams.get('source');
   const saved = loadStateFromLS();
-  if (saved && saved.dest && (!urlDest || urlDest.toLowerCase().trim() === saved.dest.toLowerCase().trim())) {
+
+  if (urlDest || urlSource) {
+    if (urlDest) {
+      State.dest = urlDest.trim();
+      const coords = resolveDestinationCoords(State.dest);
+      State.destLat = coords.lat;
+      State.destLon = coords.lon;
+      State.selectedStay = null;
+      State.liveAttractions = [];
+      State.selectedAttractions = [];
+      State.loadedAttractionsDest = '';
+      cachedAttractionsDest = '';
+      cachedInstantAttractions = [];
+    }
+    if (urlSource) {
+      State.source = urlSource.trim();
+    }
+    const srcEl = document.getElementById('w_source');
+    const dstEl = document.getElementById('w_dest');
+    if (srcEl && State.source) srcEl.value = State.source;
+    if (dstEl && State.dest) dstEl.value = State.dest;
+    saveStateToLS();
+    updatePreviewCard();
+    fetchInterCityTransit();
+  } else if (saved && saved.dest) {
     const srcEl = document.getElementById('w_source');
     const dstEl = document.getElementById('w_dest');
     if (srcEl) srcEl.value = State.source;
@@ -433,17 +458,6 @@ document.addEventListener('DOMContentLoaded', () => {
     updatePreviewCard();
     fetchInterCityTransit();
     showToast(`✅ Restored your last session: ${State.dest.split(',')[0]}`, 'success');
-  } else if (urlDest) {
-    State.dest = urlDest.trim();
-    const coords = resolveDestinationCoords(State.dest);
-    State.destLat = coords.lat;
-    State.destLon = coords.lon;
-    State.selectedStay = null;
-    State.liveAttractions = [];
-    State.selectedAttractions = [];
-    State.loadedAttractionsDest = '';
-    cachedAttractionsDest = '';
-    cachedInstantAttractions = [];
   }
 
   // Source & Destination placeSelected bindings
@@ -2301,7 +2315,7 @@ function updateMapMarkersAndRoutes(map) {
   }
 
   const daysPlan = getDayPlanArray();
-  const dIdx = Math.max(0, (State.activeTimelineDay || 1) - 1);
+  const dIdx = Math.max(0, (State.currentPlannerDay || State.activeTimelineDay || 1) - 1);
   const activeDayAttrs = (State.step === 4 && daysPlan[dIdx]) ? daysPlan[dIdx] : sel;
 
   // 2. Plot ALL Attractions as Interactive Pins
@@ -2360,7 +2374,7 @@ async function drawHighlightedRoadRoute(map, bounds) {
   if (map.getSource('studio-active-route')) map.removeSource('studio-active-route');
 
   const daysPlan = getDayPlanArray();
-  const dIdx = Math.max(0, (State.activeTimelineDay || 1) - 1);
+  const dIdx = Math.max(0, (State.currentPlannerDay || State.activeTimelineDay || 1) - 1);
   const activeDayAttrs = (State.step === 4 && daysPlan[dIdx]) ? daysPlan[dIdx] : sel;
 
   if (activeDayAttrs.length === 0) {
@@ -2710,11 +2724,15 @@ function removePlannedActivity(day, zone, idx) {
 }
 
 function switchPlanDay(day, btn) {
-  State.currentPlannerDay = day;
+  State.currentPlannerDay = parseInt(day);
+  State.activeTimelineDay = parseInt(day);
   document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
   saveStateToLS();
   renderDayPlanner();
+  if (State.mapInstance) {
+    updateMapMarkersAndRoutes(State.mapInstance);
+  }
 }
 
 function syncAttractionsOrderFromPlanner() {
@@ -2978,20 +2996,21 @@ function renderOverview() {
   const stayImg = baseStay.image || baseStay.image_url || getStayImage(baseStay);
 
   // Agent 1: Transit Info (Per Person Share)
+  const isSameWiz = typeof isSamePlaceWizard === 'function' && isSamePlaceWizard(State.source, State.dest);
   const transitMode = (State.transitMode || State.transport || 'Cab').toUpperCase();
   const transitTitle = State.transitDetails?.mode_title || `${transitMode} Connector`;
-  const transitDist = State.transitDetails?.distance_km || Math.round(rd.distKm || 280);
-  const transitDuration = State.transitDetails?.duration_hours || '5.5';
-  const transitFareTotal = State.transitCost || State.transitDetails?.estimated_fare || (transitDist * 10);
+  const transitDist = isSameWiz ? 0 : (State.transitDetails?.distance_km || Math.round(rd.distKm || 280));
+  const transitDuration = isSameWiz ? '0' : (State.transitDetails?.duration_hours || '5.5');
+  const transitFareTotal = isSameWiz ? 0 : (State.transitCost !== undefined && State.transitCost !== null ? Number(State.transitCost) : (State.transitDetails?.estimated_fare || (transitDist * 10)));
   const transitFare = transitFareTotal;
-  const transitCostPerPerson = State.transitCostPerPerson || Math.round(transitFareTotal / trav);
+  const transitCostPerPerson = isSameWiz ? 0 : (State.transitCostPerPerson || Math.round(transitFareTotal / trav));
 
-  // Agent 3: Financials (Per Person Architecture)
+  // Agent 3: Financials (Per Person Architecture aligned with backend ₹850/day dining)
   const entryCostPerPerson = sel.reduce((s, a) => s + (a.fee || 0), 0);
   const entryCostTotal = entryCostPerPerson * trav;
-  const foodCostPerPerson = days * 600;
+  const foodCostPerPerson = days * 850;
   const foodCostTotal = foodCostPerPerson * trav;
-  const miscCostPerPerson = 500;
+  const miscCostPerPerson = Math.round((stayCostPerPerson + transitCostPerPerson + entryCostPerPerson + foodCostPerPerson) * 0.10);
   const miscCostTotal = miscCostPerPerson * trav;
   
   const perPersonSpend = stayCostPerPerson + transitCostPerPerson + entryCostPerPerson + foodCostPerPerson + miscCostPerPerson;
@@ -3006,12 +3025,255 @@ function renderOverview() {
   const pctFood = Math.round((foodCostPerPerson / Math.max(1, perPersonSpend)) * 100);
   const pctMisc = Math.max(3, 100 - (pctStay + pctTransit + pctEntry + pctFood));
 
+  State.overviewBudgetBreakdown = {
+    labels: [
+      `Stay (${nights}N)`,
+      'Transit',
+      'Sightseeing Entry',
+      'Food & Dining',
+      'Misc & Buffer'
+    ],
+    data: [stayCostPerPerson, transitCostPerPerson, entryCostPerPerson, foodCostPerPerson, miscCostPerPerson]
+  };
+
   const weather = State.weatherData?.current;
   const temp = weather?.temperature || 24;
   const desc = (weather?.description || 'Pleasant & clear');
 
   const tDate = document.getElementById('w_travel_date')?.value || 'Upcoming';
   const rDate = document.getElementById('w_return_date')?.value || 'Departure';
+
+  let checkinIso = '';
+  let checkoutIso = '';
+  let checkinMmt = '';
+  let checkoutMmt = '';
+
+  const rawStart = document.getElementById('w_travel_date')?.value || State.startDate;
+  if (rawStart) {
+    const d1 = new Date(rawStart);
+    if (!isNaN(d1.getTime())) {
+      checkinIso = d1.toISOString().split('T')[0];
+      const mm = String(d1.getMonth() + 1).padStart(2, '0');
+      const dd = String(d1.getDate()).padStart(2, '0');
+      const yyyy = d1.getFullYear();
+      checkinMmt = `${mm}${dd}${yyyy}`;
+
+      const rawEnd = document.getElementById('w_return_date')?.value || State.endDate;
+      let d2 = rawEnd ? new Date(rawEnd) : null;
+      if (!d2 || isNaN(d2.getTime()) || d2 <= d1) {
+        d2 = new Date(d1);
+        d2.setDate(d2.getDate() + Math.max(1, days));
+      }
+      checkoutIso = d2.toISOString().split('T')[0];
+      const mm2 = String(d2.getMonth() + 1).padStart(2, '0');
+      const dd2 = String(d2.getDate()).padStart(2, '0');
+      const yyyy2 = d2.getFullYear();
+      checkoutMmt = `${mm2}${dd2}${yyyy2}`;
+    }
+  }
+
+  const _wizDateDdMmYyyy = checkinIso ? `${checkinIso.slice(8, 10)}-${checkinIso.slice(5, 7)}-${checkinIso.slice(0, 4)}` : '';
+  const _wizDateCompact = checkinIso ? `${checkinIso.slice(8, 10)}${checkinIso.slice(5, 7)}${checkinIso.slice(0, 4)}` : '';
+
+  const _wizBcomConfirmed = new Set([
+    'trident nariman point', 'the taj mahal palace mumbai', 'jw marriott mumbai juhu',
+    'kohinoor elite', 'residency hotel fort', 'hotel pearl palace', 'hotel arya niwas',
+    'alsisar haveli', 'santana beach resort candolim', 'sinq beach resort calangute',
+    'heritage village resort & spa arossim', 'country inn & suites by radisson candolim',
+    'taj fort aguada resort & spa', 'the leela goa', 'the imperial new delhi',
+    'smyle inn paharganj', 'the chancery pavilion', 'the leela palace bengaluru',
+    "st. mark's hotel", 'kishkinda heritage resort', 'royal orchid central kireeti hospet',
+    'evolve back chikkana halli estate', 'club mahindra madikeri resort', 'the tamara coorg',
+    'sinclairs retreat ooty', 'gem park ooty', 'savoy - ihcl seleqtions ooty',
+    'java rain resort', 'the serai chikmagalur', 'trivik hotels & resorts',
+    'radisson blu plaza hotel mysore', 'royal orchid metropole'
+  ]);
+  const _selStayObj = State.selectedStay || {};
+  const _selStayLow = String(stayName || '').toLowerCase().trim();
+  const _selAvail = Array.isArray(_selStayObj.available_providers) ? _selStayObj.available_providers : null;
+  const _hasBcom = _selAvail
+    ? _selAvail.includes('booking_com')
+    : Boolean(_selStayObj.booking_links?.booking_com || _wizBcomConfirmed.has(_selStayLow));
+  const _mmtVerifiedUrl = _selStayObj.booking_links?.makemytrip || _selStayObj.makemytrip_url || '';
+
+  const bcomStayUrl = _hasBcom
+    ? (`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(stayName + ', ' + destCity)}&group_adults=${trav}&no_rooms=1` + (checkinIso && checkoutIso ? `&checkin=${checkinIso}&checkout=${checkoutIso}` : ''))
+    : '';
+  const googleHotelsUrl = `https://www.google.com/travel/search?q=${encodeURIComponent(stayName + ', ' + destCity)}&curr=INR&gl=in` + (checkinIso && checkoutIso ? `&dates=${checkinIso},${checkoutIso}` : '');
+  const primaryStayUrl = bcomStayUrl || googleHotelsUrl;
+  const primaryStayProvider = bcomStayUrl ? 'Booking.com' : 'Google Hotels';
+
+  let stayBookButtonsHtml = '';
+  if (bcomStayUrl) {
+    stayBookButtonsHtml += `
+      <a href="${bcomStayUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary py-1 px-3 rounded-pill fw-bold extra-small text-white text-decoration-none" title="Book ${stayName} on Booking.com">
+        <i class="bi bi-building me-1"></i>Booking.com
+      </a>`;
+  }
+  stayBookButtonsHtml += `
+    <a href="${googleHotelsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-1 px-3 rounded-pill fw-semibold extra-small text-decoration-none" title="Compare live rates for ${stayName} on Google Hotels">
+      <i class="bi bi-google me-1"></i>Google Hotels
+    </a>`;
+  if (_mmtVerifiedUrl) {
+    stayBookButtonsHtml += `
+      <a href="${_mmtVerifiedUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary py-1 px-3 rounded-pill fw-semibold extra-small text-decoration-none" title="Book ${stayName} on MakeMyTrip">
+        <i class="bi bi-box-arrow-up-right me-1"></i>MakeMyTrip
+      </a>`;
+  }
+
+  const _wizCleanKey = (c) => String(c || '').split(',')[0].replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+  const _wizStnMap = {
+    bengaluru: 'SBC', bangalore: 'SBC', mysuru: 'MYS', mysore: 'MYS', coorg: 'MYS', madikeri: 'MYS',
+    chennai: 'MAS', delhi: 'NDLS', 'new delhi': 'NDLS', mumbai: 'CSMT', hyderabad: 'SC', kolkata: 'HWH',
+    pune: 'PUNE', goa: 'MAO', panaji: 'MAO', madgaon: 'MAO', kochi: 'ERS', trivandrum: 'TVC',
+    thiruvananthapuram: 'TVC', coimbatore: 'CBE', jaipur: 'JP', varanasi: 'BSB', agra: 'AGC',
+    ooty: 'UAM', pondicherry: 'PDY', puducherry: 'PDY', munnar: 'AWY', mangalore: 'MAQ',
+    mangaluru: 'MAQ', kannur: 'CAN', udupi: 'UD', hampi: 'HPT', hospet: 'HPT', hosapete: 'HPT',
+    hubli: 'UBL', hubballi: 'UBL', dharwad: 'DWR', chikmagalur: 'CMGR', samse: 'DRU', kalasa: 'DRU'
+  };
+  const _wizBusMap = {
+    bengaluru: 'bangalore', bangalore: 'bangalore', mysuru: 'mysore', mysore: 'mysore',
+    mangaluru: 'mangalore', mangalore: 'mangalore', hubballi: 'hubli', hubli: 'hubli',
+    coorg: 'madikeri', madikeri: 'madikeri', hampi: 'hospet', hospet: 'hospet', hosapete: 'hospet',
+    thiruvananthapuram: 'trivandrum', pondicherry: 'pondicherry', puducherry: 'pondicherry',
+    samse: 'kalasa', kudremukh: 'kalasa'
+  };
+  const _wizDirectAirMap = {
+    bengaluru: 'BLR', bangalore: 'BLR', mumbai: 'BOM', delhi: 'DEL', 'new delhi': 'DEL',
+    chennai: 'MAA', hyderabad: 'HYD', kolkata: 'CCU', pune: 'PNQ', goa: 'GOI', kochi: 'COK',
+    jaipur: 'JAI', ahmedabad: 'AMD', lucknow: 'LKO', varanasi: 'VNS', amritsar: 'ATQ',
+    coimbatore: 'CJB', mangalore: 'IXE', mangaluru: 'IXE', trivandrum: 'TRV',
+    thiruvananthapuram: 'TRV', hubli: 'HBX', hubballi: 'HBX', belgaum: 'IXG', mysore: 'MYQ', mysuru: 'MYQ'
+  };
+  const _srcK = _wizCleanKey(srcCity);
+  const _dstK = _wizCleanKey(destCity);
+  const _sameCorridor = isSamePlaceWizard(srcCity, destCity);
+  const _islandKw = ['port blair', 'andaman', 'nicobar', 'lakshadweep', 'kavaratti'];
+  const _isIsland = _islandKw.some(k => _srcK.includes(k) || _dstK.includes(k));
+  const _srcStn = _wizStnMap[_srcK] || '';
+  const _dstStn = _wizStnMap[_dstK] || '';
+  const _srcSlug = (_wizBusMap[_srcK] || _srcK.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+  const _dstSlug = (_wizBusMap[_dstK] || _dstK.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+  const _srcAir = _wizDirectAirMap[_srcK] || '';
+  const _dstAir = _wizDirectAirMap[_dstK] || '';
+  const _approxDist = Number(State.transitOptions?.[State.activeTransitTab || 'train']?.distance_km || transitDist || 300);
+
+  const olaOutstationUrl = 'https://book.olacabs.com/outstation';
+  const uberIntercityUrl = (State.sourceLat && State.sourceLon && State.destLat && State.destLon)
+    ? `https://m.uber.com/ul/?action=setPickup&pickup[latitude]=${State.sourceLat}&pickup[longitude]=${State.sourceLon}&pickup[nickname]=${encodeURIComponent(srcCity)}&pickup[formatted_address]=${encodeURIComponent(srcCity)}&dropoff[latitude]=${State.destLat}&dropoff[longitude]=${State.destLon}&dropoff[nickname]=${encodeURIComponent(destCity)}&dropoff[formatted_address]=${encodeURIComponent(destCity)}`
+    : 'https://www.uber.com/in/en/ride/intercity/';
+  const gmapsDriveUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(srcCity)}&destination=${encodeURIComponent(destCity)}&travelmode=driving`;
+  const rbCorridorUrl = (_srcSlug && _dstSlug && _srcSlug !== _dstSlug)
+    ? `https://www.redbus.in/bus-tickets/${encodeURIComponent(_srcSlug)}-to-${encodeURIComponent(_dstSlug)}${_wizDateDdMmYyyy ? '?DOJ=' + _wizDateDdMmYyyy : ''}`
+    : '';
+  const buildFallbackBusCabHtml = (noteText, includeBus = true) => {
+    let out = noteText ? `<div class="w-100 extra-small text-warning-emphasis fw-semibold mt-1"><i class="bi bi-signpost-split me-1"></i>${noteText}</div>` : '';
+    if (includeBus && rbCorridorUrl) {
+      out += `
+        <a href="${rbCorridorUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+          <i class="bi bi-bus-front me-1"></i>RedBus (Connecting)
+        </a>`;
+    }
+    if (_approxDist <= 1000) {
+      out += `
+        <a href="${olaOutstationUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+          <i class="bi bi-taxi-front-fill me-1"></i>Ola Outstation
+        </a>
+        <a href="${uberIntercityUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+          <i class="bi bi-car-front-fill me-1"></i>Uber Intercity
+        </a>`;
+    }
+    out += `
+      <a href="${gmapsDriveUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+        <i class="bi bi-geo-alt-fill me-1"></i>Google Maps Drive
+      </a>`;
+    return out;
+  };
+
+  let transitBookButtonsHtml = '';
+  if (_sameCorridor) {
+    transitBookButtonsHtml = '<span class="extra-small text-muted">In-city local travel (inter-city tickets not applicable)</span>';
+  } else if (transitMode === 'TRAIN') {
+    const trainAdj = State.transitOptions?.train?.intermediate_adjustment;
+    if (!_isIsland && (!_srcStn || !_dstStn || _srcStn !== _dstStn)) {
+      const ctFrom = _srcStn || _wizCleanKey(srcCity);
+      const ctTo = _dstStn || _wizCleanKey(destCity);
+      const ctUrl = _srcStn && _dstStn
+        ? `https://www.confirmtkt.com/rbooking-d/trains/from/${encodeURIComponent(_srcStn)}/to/${encodeURIComponent(_dstStn)}${_wizDateDdMmYyyy ? '/' + _wizDateDdMmYyyy : ''}`
+        : `https://www.confirmtkt.com/`;
+      transitBookButtonsHtml = `
+        <a href="${ctUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+          <i class="bi bi-train-front me-1"></i>ConfirmTkt (${ctFrom} ➔ ${ctTo})
+        </a>
+        <a href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+          <i class="bi bi-train-front-fill me-1"></i>IRCTC Official
+        </a>`;
+      if (trainAdj?.needed) {
+        transitBookButtonsHtml += buildFallbackBusCabHtml(trainAdj.notice, !trainAdj.fallback_only);
+      }
+    } else if (!_isIsland) {
+      transitBookButtonsHtml = buildFallbackBusCabHtml(`No direct rail route on ${srcCity} → ${destCity}; adjusted with Bus & Cab:`, true);
+    } else {
+      transitBookButtonsHtml = '<span class="extra-small text-muted">No direct railway route available for this corridor.</span>';
+    }
+  } else if (transitMode === 'BUS') {
+    if (!_isIsland && rbCorridorUrl) {
+      transitBookButtonsHtml = `
+        <a href="${rbCorridorUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+          <i class="bi bi-bus-front me-1"></i>RedBus
+        </a>`;
+    } else if (!_isIsland) {
+      transitBookButtonsHtml = buildFallbackBusCabHtml(`No direct inter-city bus route on ${srcCity} → ${destCity}; adjusted with Cab:`, false);
+    } else {
+      transitBookButtonsHtml = '<span class="extra-small text-muted">No direct inter-city bus route available for this corridor.</span>';
+    }
+  } else if (transitMode === 'FLIGHT') {
+    const _sameAir = _srcAir && _dstAir && _srcAir === _dstAir;
+    const flightAdj = State.transitOptions?.flight?.intermediate_adjustment;
+    if (!_sameAir && (_isIsland || _approxDist >= 220)) {
+      const gfUrl = `https://www.google.com/travel/flights?q=one+way+flights+from+${encodeURIComponent(srcCity)}+to+${encodeURIComponent(destCity)}${checkinIso ? '+on+' + checkinIso : ''}&curr=INR&gl=in`;
+      transitBookButtonsHtml = `
+        <a href="${gfUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-info text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+          <i class="bi bi-airplane-engines me-1"></i>Google Flights
+        </a>`;
+      if (_srcAir && _dstAir && _srcAir !== _dstAir && _approxDist >= 350 && _wizDateCompact) {
+        const mmtFlUrl = `https://www.makemytrip.com/flight/search?itinerary=${_srcAir}-${_dstAir}-${_wizDateCompact}&tripType=O&paxType=A-${trav}_C-0_I-0&intl=false&cabinClass=E`;
+        transitBookButtonsHtml += `
+          <a href="${mmtFlUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+            <i class="bi bi-airplane me-1"></i>MakeMyTrip Flights
+          </a>`;
+      }
+      if (!_isIsland && flightAdj?.needed && !flightAdj.fallback_only) {
+        transitBookButtonsHtml += buildFallbackBusCabHtml(flightAdj.notice, true);
+      }
+    } else if (!_isIsland) {
+      transitBookButtonsHtml = buildFallbackBusCabHtml(`No direct commercial flights operate on ${srcCity} → ${destCity}; adjusted with Bus & Cab:`, true);
+    } else {
+      transitBookButtonsHtml = '<span class="extra-small text-muted">No commercial flights operate on this short/same-hub corridor.</span>';
+    }
+  } else {
+    if (!_isIsland) {
+      if (_approxDist <= 1000) {
+        transitBookButtonsHtml = `
+          <a href="${olaOutstationUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+            <i class="bi bi-taxi-front-fill me-1"></i>Ola Outstation
+          </a>
+          <a href="${uberIntercityUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+            <i class="bi bi-car-front-fill me-1"></i>Uber Intercity
+          </a>
+          <a href="${gmapsDriveUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+            <i class="bi bi-geo-alt-fill me-1"></i>Google Maps Drive
+          </a>`;
+      } else {
+        transitBookButtonsHtml = `
+          <a href="${gmapsDriveUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+            <i class="bi bi-geo-alt-fill me-1"></i>Google Maps Drive
+          </a>`;
+      }
+    } else {
+      transitBookButtonsHtml = '<span class="extra-small text-muted">Overland driving route not applicable for this corridor.</span>';
+    }
+  }
 
   const daysPlan = getDayPlanArray();
   const dayLabels = [
@@ -3068,9 +3330,9 @@ function renderOverview() {
         <!-- Header: Operator & PNR -->
         <div class="ticket-header-row">
           <div class="ticket-airline-brand">
-            <i class="bi ${transitMode === 'FLIGHT' ? 'bi-airplane-engines-fill' : (transitMode === 'TRAIN' ? 'bi-train-front-fill' : 'bi-bus-front-fill')} text-turquoise fs-5"></i>
+            <i class="bi ${transitMode === 'FLIGHT' ? 'bi-airplane-engines-fill' : (transitMode === 'TRAIN' ? 'bi-train-front-fill' : (['CAR', 'CAB', 'DRIVE'].includes(transitMode) ? 'bi-car-front-fill' : 'bi-bus-front-fill'))} text-turquoise fs-5"></i>
             <span class="ticket-brand-text">YATRIKA EXPEDITION BOARDING PASS</span>
-            <span class="ticket-carrier-pill">✓ IRCTC / RTC VERIFIED</span>
+            <span class="ticket-carrier-pill">✓ ${['CAR', 'CAB', 'DRIVE'].includes(transitMode) ? 'OUTSTATION / HIGHWAY VERIFIED' : 'IRCTC / RTC VERIFIED'}</span>
           </div>
           <div class="ticket-pnr-badge">
             <span class="pnr-lbl">PNR</span>
@@ -3094,7 +3356,7 @@ function renderOverview() {
               <div class="corridor-dot start-dot"></div>
               <div class="corridor-track"></div>
               <div class="corridor-transit-icon">
-                <i class="bi ${transitMode === 'FLIGHT' ? 'bi-airplane-fill' : (transitMode === 'TRAIN' ? 'bi-train-front-fill' : 'bi-bus-front-fill')}"></i>
+                <i class="bi ${transitMode === 'FLIGHT' ? 'bi-airplane-fill' : (transitMode === 'TRAIN' ? 'bi-train-front-fill' : (['CAR', 'CAB', 'DRIVE'].includes(transitMode) ? 'bi-car-front-fill' : 'bi-bus-front-fill'))}"></i>
               </div>
               <div class="corridor-track"></div>
               <div class="corridor-dot end-dot"></div>
@@ -3143,7 +3405,7 @@ function renderOverview() {
       <div class="ticket-stub-body">
         <div class="stub-header">
           <span class="stub-tag">PASSENGER STUB</span>
-          <span class="stub-class-badge">${State.transitClass || (transitMode === 'FLIGHT' ? 'ECONOMY PREMIER' : (transitMode === 'TRAIN' ? 'EXECUTIVE CHAIR' : 'DELUXE COACH'))}</span>
+          <span class="stub-class-badge">${State.transitClass || (transitMode === 'FLIGHT' ? 'ECONOMY PREMIER' : (transitMode === 'TRAIN' ? 'EXECUTIVE CHAIR' : (['CAR', 'CAB', 'DRIVE'].includes(transitMode) ? 'OUTSTATION CAB / DRIVE' : 'DELUXE COACH')))}</span>
         </div>
 
         <!-- Authentic SVG Vector QR Code Tile -->
@@ -3205,6 +3467,9 @@ function renderOverview() {
 
         <!-- Quick Action Dock -->
         <div class="stub-actions-dock">
+          <a href="${primaryStayUrl}" target="_blank" rel="noopener noreferrer" class="btn-stub w-100 mb-2 py-2 d-inline-flex align-items-center justify-content-center text-white text-decoration-none" style="background: #003580; font-weight: 700; border: none; box-shadow: 0 4px 14px rgba(0,53,128,0.35); border-radius: 10px;">
+            <i class="bi ${primaryStayProvider === 'Booking.com' ? 'bi-building' : 'bi-google'} me-2"></i>Book ${stayName} on ${primaryStayProvider} (${fmtINR(grandTotal)})
+          </a>
           <button type="button" class="btn-stub btn-save-trip" onclick="saveCustomWizardTripDirectly()">
             <i class="bi bi-floppy-fill"></i> Save Trip to Dashboard
           </button>
@@ -3243,6 +3508,9 @@ function renderOverview() {
             ₹${stayCostPerPerson.toLocaleString('en-IN')}<span class="text-muted small"> / person (${nights}N)</span>
           </span>
         </div>
+        <div class="mt-2 pt-2 border-top d-flex gap-2 flex-wrap">
+          ${stayBookButtonsHtml}
+        </div>
       </div>
 
       <!-- 2: Door-to-Door Transit -->
@@ -3261,6 +3529,9 @@ function renderOverview() {
         <div class="bento-card-footer">
           <span class="badge bg-info-subtle text-info border border-info-subtle small">${State.isRoundTrip ? 'Round-Trip' : 'Direct Corridor'}</span>
           <span class="fw-bold text-primary">₹${transitCostPerPerson.toLocaleString('en-IN')}<span class="text-muted small"> / seat</span></span>
+        </div>
+        <div class="mt-2 pt-2 border-top d-flex gap-2 flex-wrap">
+          ${transitBookButtonsHtml}
         </div>
       </div>
 
@@ -3827,6 +4098,11 @@ function renderOverview() {
                 <span class="dbl-item"><span class="dbl-dot bsb-food"></span> Food ₹${foodCostPerPerson.toLocaleString('en-IN')} (${pctFood}%)</span>
               </div>
 
+              <!-- Visual Budget Allocation Doughnut Graph -->
+              <div style="position: relative; height: 220px; width: 100%; margin-top: 16px;">
+                <canvas id="woBudgetChart"></canvas>
+              </div>
+
               <div class="p-3 rounded-4 mt-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08);">
                 <div class="d-flex justify-content-between py-1 border-bottom border-white border-opacity-10 small">
                   <span class="text-white-50">Per Traveler Spend:</span>
@@ -3910,7 +4186,7 @@ function renderOverview() {
                 <div class="progress bg-dark" style="height: 6px; border-radius: 999px;">
                   <div class="progress-bar bg-turquoise" style="width: ${pctFood}%"></div>
                 </div>
-                <div class="text-white-50 extra-small mt-1">₹600/day daily allowance</div>
+                <div class="text-white-50 extra-small mt-1">₹850/day realistic daily dining allowance</div>
               </div>
 
               <div class="mb-3">
@@ -4005,6 +4281,45 @@ function renderOverview() {
   }
 }
 
+window.renderWizardOverviewBudgetChart = function() {
+  const bc = document.getElementById('woBudgetChart');
+  const bd = State.overviewBudgetBreakdown;
+  if (!bc || !bd || typeof window.Chart === 'undefined') return;
+  if (State.charts && State.charts.woBudgetChart) {
+    try { State.charts.woBudgetChart.destroy(); } catch (e) {}
+  }
+  if (!State.charts) State.charts = {};
+  State.charts.woBudgetChart = new window.Chart(bc, {
+    type: 'doughnut',
+    data: {
+      labels: bd.labels,
+      datasets: [{
+        data: bd.data,
+        backgroundColor: ['#f59e0b', '#38bdf8', '#a855f7', '#14b8a6', '#ec4899'],
+        borderWidth: 2,
+        borderColor: '#0f172a',
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '62%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#e2e8f0', font: { size: 11 }, boxWidth: 12, padding: 10 }
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => ` ${ctx.label}: ₹${Number(ctx.parsed || 0).toLocaleString('en-IN')}`
+          }
+        }
+      }
+    }
+  });
+};
+
 // Global Tab Switcher Helpers for Overview
 window.switchOverviewPillar = function(tabKey) {
   document.querySelectorAll('#wizardOverviewTabs .pillar-tab-btn').forEach(btn => {
@@ -4017,6 +4332,9 @@ window.switchOverviewPillar = function(tabKey) {
   if (activeBtn) activeBtn.classList.add('active');
   const activePane = document.getElementById(`wo-tab-${tabKey}`);
   if (activePane) activePane.classList.add('show', 'active');
+  if (tabKey === 'budget') {
+    setTimeout(() => window.renderWizardOverviewBudgetChart(), 60);
+  }
 };
 
 window.switchOverviewDay = function(dayNum) {
@@ -4143,6 +4461,7 @@ function saveWizardToDashboard() {
   form.method = 'GET';
   form.action = '/planner/new';
   const fields = {
+    source: State.source ? State.source.split(',')[0] : 'Bengaluru',
     destination: State.dest.split(',')[0],
     start_date: document.getElementById('w_travel_date')?.value || '',
     end_date: document.getElementById('w_return_date')?.value || '',
@@ -4175,7 +4494,9 @@ async function fetchDestinationStays(dest) {
   `;
 
   try {
-    const res = await fetch(`/planner/api/stays/search?destination=${encodeURIComponent(dest)}`);
+    const tDateParam = encodeURIComponent(document.getElementById('w_travel_date')?.value || State.startDate || '');
+    const rDateParam = encodeURIComponent(document.getElementById('w_return_date')?.value || State.endDate || '');
+    const res = await fetch(`/planner/api/stays/search?destination=${encodeURIComponent(dest)}&start_date=${tDateParam}&end_date=${rDateParam}`);
     if (res.ok) {
       const stays = await res.json();
       State.availableStays = stays || [];
@@ -4383,6 +4704,17 @@ function sortTransitList(sortMode) {
   renderActiveTransitOptions();
 }
 
+function isSamePlaceWizard(a, b) {
+  if (window.YatrikaPlaceUtils && window.YatrikaPlaceUtils.isSamePlace) {
+    return window.YatrikaPlaceUtils.isSamePlace(a, b);
+  }
+  const norm = (v) => String(v || '').replace(/\s*\([^)]*\)/g, '').split(',')[0].trim().toLowerCase()
+    .replace(/^bangalore$/, 'bengaluru').replace(/^mysuru$/, 'mysore').replace(/^bombay$/, 'mumbai')
+    .replace(/^new delhi$/, 'delhi').replace(/^cochin$/, 'kochi').replace(/^hubballi$/, 'hubli');
+  const ka = norm(a), kb = norm(b);
+  return Boolean(ka && kb && ka === kb);
+}
+
 /* ── Inter-City Transit Fetch & Update ────────────────────────────── */
 async function fetchInterCityTransit(forcedMode, forcedClass) {
   const mode = forcedMode || State.transitMode || 'train';
@@ -4391,6 +4723,15 @@ async function fetchInterCityTransit(forcedMode, forcedClass) {
   if (!State.activeTransitTab) State.activeTransitTab = mode;
   if (cls) State.transitClass = cls;
   if (!State.source || !State.dest) return;
+
+  if (isSamePlaceWizard(State.source, State.dest)) {
+    State.transitCost = 0;
+    State.transitCostPerPerson = 0;
+    State.transitOptions = {};
+    State.transitDetails = { mode: 'local', mode_title: 'Local Transit Only', same_place: true };
+    updateTransitUI({ all_options: {}, same_place: true });
+    return;
+  }
 
   try {
     const res = await fetch('/planner/api/transit/calculate', {
@@ -4401,7 +4742,8 @@ async function fetchInterCityTransit(forcedMode, forcedClass) {
         destination: State.dest,
         selected_mode: mode,
         selected_class: cls,
-        travelers: State.travelers
+        travelers: State.travelers,
+        travel_date: document.getElementById('w_travel_date')?.value || State.startDate || ''
       })
     });
     if (res.ok) {
@@ -4445,21 +4787,30 @@ function updateTransitUI(data) {
   const opts = data.all_options || {};
   State.transitOptions = opts;
 
-  // Update tab starting price badges
-  const trainMin = opts.train?.min_fare_per_seat || opts.train?.fare_per_traveler || 240;
-  const busMin   = opts.bus?.min_fare_per_seat || opts.bus?.fare_per_traveler || 390;
-  const carTotal = opts.car?.total_cost || 2406;
-  const flMin    = opts.flight?.min_fare_per_seat || opts.flight?.fare_per_traveler || 4200;
+  if (data.same_place || isSamePlaceWizard(State.source, State.dest)) {
+    ['badge_train_fare', 'badge_bus_fare', 'badge_car_fare', 'badge_flight_fare'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = 'N/A';
+    });
+    renderActiveTransitOptions();
+    return;
+  }
+
+  // Update tab starting price badges (aligned with actual booking page tariffs)
+  const trainMin = opts.train?.min_fare_per_seat || opts.train?.fare_per_traveler || 0;
+  const busMin   = opts.bus?.min_fare_per_seat || opts.bus?.fare_per_traveler || 0;
+  const carTotal = opts.car?.cab_sedan_fare || opts.car?.total_cost || 0;
+  const flMin    = opts.flight?.min_fare_per_seat || opts.flight?.fare_per_traveler || 0;
 
   const bTrain = document.getElementById('badge_train_fare');
   const bBus   = document.getElementById('badge_bus_fare');
   const bCar   = document.getElementById('badge_car_fare');
   const bFl    = document.getElementById('badge_flight_fare');
 
-  if (bTrain) bTrain.textContent = `from ₹${trainMin.toLocaleString('en-IN')}`;
-  if (bBus)   bBus.textContent   = `from ₹${busMin.toLocaleString('en-IN')}`;
-  if (bCar)   bCar.textContent   = `₹${carTotal.toLocaleString('en-IN')} total`;
-  if (bFl)    bFl.textContent    = `from ₹${flMin.toLocaleString('en-IN')}`;
+  if (bTrain) bTrain.textContent = trainMin ? `from ₹${trainMin.toLocaleString('en-IN')}` : 'Check route';
+  if (bBus)   bBus.textContent   = busMin   ? `from ₹${busMin.toLocaleString('en-IN')}`   : 'Check route';
+  if (bCar)   bCar.textContent   = carTotal ? `₹${carTotal.toLocaleString('en-IN')} cab`   : 'Check route';
+  if (bFl)    bFl.textContent    = flMin    ? `from ₹${flMin.toLocaleString('en-IN')}`    : 'N/A';
 
   // Smart group break-even tip
   const groupTip = document.getElementById('transitGroupTip');
@@ -4604,6 +4955,19 @@ function renderActiveTransitOptions() {
   const stepperContainer = document.getElementById('d2dStepperContainer');
   if (!container || !State.transitOptions) return;
 
+  if (isSamePlaceWizard(State.source, State.dest)) {
+    if (stepperContainer) stepperContainer.innerHTML = '';
+    container.innerHTML = `
+      <div class="text-center py-5 border rounded-3 bg-light">
+        <i class="bi bi-signpost-split fs-2 text-warning mb-2 d-block"></i>
+        <h6 class="fw-bold text-navy">Same Place to Same Place (${State.source} ➔ ${State.dest})</h6>
+        <p class="text-muted small mb-3">Inter-city train, bus, flight, and outstation cab options are not shown when Starting City and Destination are the same.</p>
+        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="toggleJourneyInputs()">Change Starting City or Destination</button>
+      </div>
+    `;
+    return;
+  }
+
   const tab = State.activeTransitTab || 'train';
   const data = State.transitOptions[tab] || {};
   const travelers = State.travelers || 1;
@@ -4614,6 +4978,22 @@ function renderActiveTransitOptions() {
   let html = '';
   let activeWaypoints = [];
   let activeRouteTitle = '';
+
+  const adjInfo = data.intermediate_adjustment;
+  if (tab !== 'car' && adjInfo && adjInfo.needed) {
+    html += `
+      <div class="alert alert-warning border-warning-subtle d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 px-3 mb-3 rounded-3">
+        <div class="small text-dark">
+          <i class="bi bi-signpost-split-fill text-warning-emphasis me-1"></i>
+          <strong>Intermediate Adjustment:</strong> ${adjInfo.notice}
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          ${tab !== 'bus' ? `<button type="button" class="btn btn-xs btn-danger text-white rounded-pill px-2 py-1 fw-bold" onclick="switchTransitTab('bus')"><i class="bi bi-bus-front me-1"></i>Switch to Bus</button>` : ''}
+          <button type="button" class="btn btn-xs btn-dark text-white rounded-pill px-2 py-1 fw-bold" onclick="switchTransitTab('car')"><i class="bi bi-taxi-front me-1"></i>Switch to Cab (Ola / Uber)</button>
+        </div>
+      </div>
+    `;
+  }
 
   // ──────────────────────────────────────────────────────────────────────────
   // 1. TRAIN TAB (WITH MULTIMODAL GHAT BUS & SHUTTLE CONNECTORS)
@@ -4832,7 +5212,7 @@ function renderActiveTransitOptions() {
                   }).join('')}
                 </div>
               </div>
-              <span class="last-mile-badge"><i class="bi bi-geo-alt-fill me-1"></i>Last-Mile: ~38 km to ${stayName} (~55m cab)</span>
+              <span class="last-mile-badge"><i class="bi bi-geo-alt-fill me-1"></i>${data.intermediate_adjustment?.needed ? `Hub Transfer: ~${data.intermediate_adjustment.dist_km || 45} km (~${data.intermediate_adjustment.hours || 1}h) via Bus ~₹${data.intermediate_adjustment.bus_cost || 120} / Cab ~₹${data.intermediate_adjustment.cab_cost || 1200}` : `Direct Station to ${stayName} (Local Cab/Auto)`}</span>
             </div>
           </div>
 
@@ -5015,7 +5395,10 @@ function renderActiveTransitOptions() {
 
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
               <div class="extra-small text-muted">${c.details || `Includes Fuel & NHAI Fastag Tolls • AC Vehicle`}</div>
-              <span class="last-mile-badge"><i class="bi bi-geo-alt-fill me-1"></i>0 km Last-Mile (Drops at Stay Porch)</span>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                ${c.booking_url ? `<a href="${c.booking_url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="btn btn-xs ${c.operator.includes('Ola') ? 'btn-success' : 'btn-dark'} text-white rounded-pill px-2 py-0 extra-small fw-bold text-decoration-none"><i class="bi bi-box-arrow-up-right me-1"></i>Book on ${c.provider || c.operator}</a>` : ''}
+                <span class="last-mile-badge"><i class="bi bi-geo-alt-fill me-1"></i>0 km Last-Mile (Drops at Stay Porch)</span>
+              </div>
             </div>
           </div>
 
@@ -5115,7 +5498,7 @@ function renderActiveTransitOptions() {
                   }).join('')}
                 </div>
               </div>
-              <span class="last-mile-badge"><i class="bi bi-geo-alt-fill me-1"></i>Last-Mile: ~92 km to ${stayName} (~2h cab)</span>
+              <span class="last-mile-badge"><i class="bi bi-geo-alt-fill me-1"></i>${data.intermediate_adjustment?.needed ? `Airport Transfer: ~${data.intermediate_adjustment.dist_km || 75} km (~${data.intermediate_adjustment.hours || 2}h) via Bus ~₹${data.intermediate_adjustment.bus_cost || 180} / Cab ~₹${data.intermediate_adjustment.cab_cost || 1800}` : `Direct Airport Cab to ${stayName}`}</span>
             </div>
           </div>
 
@@ -5407,6 +5790,10 @@ async function saveCustomWizardTripDirectly() {
     showToast('⚠️ Please complete Journey Details first', 'warning');
     return;
   }
+  if (isSamePlaceWizard(State.source, State.dest)) {
+    showToast(`⚠️ Origin and destination cannot be the same (${State.dest}). Please edit your Starting City.`, 'warning');
+    return;
+  }
 
   if (window.PlanetRunner && window.PlanetRunner.showModal) {
     window.PlanetRunner.showModal(
@@ -5471,6 +5858,67 @@ function showToast(msg, type='info') {
   t.textContent=msg; document.body.appendChild(t);
   setTimeout(()=>t.remove(),3500);
 }
+
+/* ── Wizard Direct In-Website Booking Hub ────────────────────────── */
+window.bookWizardCustomStay = function() {
+  const dest = State.destination || 'Destination';
+  const stayObj = State.customPlanData?.stay || State.selectedStay || {};
+  const stayName = stayObj.name || 'Selected Sanctuary';
+  const days = State.duration || 3;
+  const trav = State.travelers || 2;
+  const now = new Date();
+
+  let checkinDt = '';
+  let checkoutDt = '';
+
+  const rawStart = State.startDate || document.getElementById('w_travel_date')?.value;
+  const d1 = rawStart ? new Date(rawStart) : new Date(now.getTime() + 86400000 * 3);
+  if (!isNaN(d1.getTime())) {
+    checkinDt = d1.toISOString().split('T')[0];
+    const rawEnd = State.endDate || document.getElementById('w_return_date')?.value;
+    let d2 = rawEnd ? new Date(rawEnd) : null;
+    if (!d2 || isNaN(d2.getTime()) || d2 <= d1) {
+      d2 = new Date(d1);
+      d2.setDate(d2.getDate() + Math.max(1, days));
+    }
+    checkoutDt = d2.toISOString().split('T')[0];
+  }
+
+  const googleHotelsUrl = `https://www.google.com/travel/search?q=${encodeURIComponent(stayName + ', ' + dest)}` + (checkinDt && checkoutDt ? `&dates=${checkinDt},${checkoutDt}` : '');
+  const hasBcom = Boolean(stayObj.booking_links?.booking_com || (Array.isArray(stayObj.available_providers) && stayObj.available_providers.includes('booking_com')));
+  const targetUrl = hasBcom
+    ? (`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(stayName + ', ' + dest)}&group_adults=${trav}&no_rooms=1` + (checkinDt && checkoutDt ? `&checkin=${checkinDt}&checkout=${checkoutDt}` : ''))
+    : googleHotelsUrl;
+
+  window.open(targetUrl, '_blank', 'noopener,noreferrer');
+};
+
+window.bookWizardCustomTransit = function() {
+  const dest = State.destination || 'Destination';
+  const src = State.source || 'Origin';
+  if (typeof isSamePlaceWizard === 'function' && isSamePlaceWizard(src, dest)) return;
+  const mode = String(State.transitMode || State.transport || 'train').toUpperCase();
+
+  const _slug = (c) => {
+    const k = String(c || '').split(',')[0].replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+    const m = { bengaluru: 'bangalore', bangalore: 'bangalore', coorg: 'madikeri', hampi: 'hospet', mysuru: 'mysore', mangaluru: 'mangalore', hubballi: 'hubli' };
+    return m[k] || k.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  };
+
+  if (mode === 'TRAIN') {
+    const confirmTktUrl = `https://www.confirmtkt.com/rbooking-d/trains/from/${encodeURIComponent(src)}/to/${encodeURIComponent(dest)}`;
+    window.open(confirmTktUrl, '_blank', 'noopener,noreferrer');
+  } else if (mode === 'BUS') {
+    const redbusUrl = `https://www.redbus.in/bus-tickets/${encodeURIComponent(_slug(src))}-to-${encodeURIComponent(_slug(dest))}`;
+    window.open(redbusUrl, '_blank', 'noopener,noreferrer');
+  } else if (mode === 'FLIGHT') {
+    const flightUrl = `https://www.google.com/travel/flights?q=flights+from+${encodeURIComponent(src)}+to+${encodeURIComponent(dest)}`;
+    window.open(flightUrl, '_blank', 'noopener,noreferrer');
+  } else {
+    const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(src)}&destination=${encodeURIComponent(dest)}&travelmode=driving`;
+    window.open(mapsUrl, '_blank', 'noopener,noreferrer');
+  }
+};
 
 /* ── Scroll reveal ───────────────────────────────────────────────── */
 function initScrollReveal() {

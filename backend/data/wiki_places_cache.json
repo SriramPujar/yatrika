@@ -4273,5 +4273,65 @@
     "img": null,
     "desc": null,
     "title": null
+  },
+  "kudremukh_national_park__peak_chikmagalur": {
+    "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Shola_Grasslands_and_forests_in_the_Kudremukh_National_Park%2C_Western_Ghats%2C_Karnataka.jpg/330px-Shola_Grasslands_and_forests_in_the_Kudremukh_National_Park%2C_Western_Ghats%2C_Karnataka.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "desc": "Kudremukha is the name of a mountain range and an individual mountain peak located in Chikmagalur district, in Karnataka, India. It is also the name of a small hill station and iron ore-mining town situated near the mountain, about 20 kilometres from Kalasa in Kalasa Taluk. The name Kuduremukha literally means \"horse-faced\" in Kannada and refers to a particular picturesque view of a side of the mountain that resembles a horse's face. It was also referred to as 'Samseparvata', historically since it was approached from Samse village. Kuduremukha is Karnataka's 2nd highest peak after Mullayanagiri and 26th highest peak in western ghats. The nearest International Airport is at Mangalore which is at a distance of 99 kilometres.",
+    "title": "Kudremukha"
+  },
+  "cable_bridge_chikmagalur": {
+    "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Cable_Bridge_Pasco_WA.jpg/330px-Cable_Bridge_Pasco_WA.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "desc": "The Cable Bridge, officially called the Ed Hendler Bridge and sometimes called the Intercity Bridge, spans the Columbia River between Pasco and Kennewick in southeastern Washington as State Route 397. It was constructed in 1978 and replaced the Pasco–Kennewick Bridge, an earlier span built in 1922 and demolished in 1990.",
+    "title": "Cable Bridge"
+  },
+  "ridge_point_chikmagalur": {
+    "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/FBISD_Ridge_Point_High_School.jpg/330px-FBISD_Ridge_Point_High_School.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "desc": "Ridge Point High School (RPHS) is a public high school located in Sienna, an unincorporated area and planned community in Fort Bend County, Texas.",
+    "title": "Ridge Point High School"
+  },
+  "hanumana_gundi_falls_chikmagalur": {
+    "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Hanumanagundi_Falls.jpg/330px-Hanumanagundi_Falls.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "desc": "Hanumana Gundi Falls, also known as Suthanabbe Falls or Soothanabbi Falls, is located in the hilly surroundings of the Kudremukh National Park in the Chikkamagaluru district of Karnataka, India.",
+    "title": "Hanumana Gundi Falls"
+  },
+  "jamalabad_fort_chikmagalur": {
+    "img": "https://thumb.wikimedia.org/wikipedia/en/thumb/f/fc/Jamalabad_Rock%28Gadaikallu%29.jpg/330px-Jamalabad_Rock%28Gadaikallu%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "desc": "Jamalabad Fort is an old hilltop fortification in Killoor road, Belthangady, Dakshina Kannada District, Karnataka, India. It is located in the Kudremukh range of hills, 8 km north of Beltangady town and 65 km from the city of Mangalore. It is also referred locally as \"Jamalabad Fort\" or \"Gadaikallu\".",
+    "title": "Jamalabad"
+  },
+  "kukke_subramanya_temple_chikmagalur": {
+    "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Kukke_Subramanya_Swami.jpg/330px-Kukke_Subramanya_Swami.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "desc": "Kukke Subramanya is a Hindu temple on the banks of Kumaradhara River at foothills of Kumara Parvatha, in the village of Subramanya in Kadaba taluk in Dakshina Kannada district, Karnataka, India.",
+    "title": "Kukke Subramanya Temple"
+  },
+  "kudluteertha_falls_chikmagalur": {
+    "img": null,
+    "desc": null,
+    "title": null
+  },
+  "adi_subramanya_kukke_subramanya_temple_chikmagalur": {
+    "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Sringeritemple.jpg/960px-Sringeritemple.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "desc": "Sringeri (IAST: Śṛṅgerī; Kannada: [ʃriŋɡeːri]) also called Shringeri is a hill town and Taluk headquarters located in Chikmagalur district in the Indian state of Karnataka.\nSringeri is the site of Sri Sharadamba temple, a part of the Sringeri Sharada Peetham established by Adi Shankaracharya.",
+    "title": "Sringeri"
+  },
+  "kavi_shaila_chikmagalur": {
+    "img": null,
+    "desc": null,
+    "title": null
+  },
+  "mookanamane_abbe_chikmagalur": {
+    "img": null,
+    "desc": null,
+    "title": null
+  },
+  "poornachandra_tejaswi_memorial_chikmagalur": {
+    "img": null,
+    "desc": "Kuppali Puttappa Poornachandra Tejaswi (8 September 1938 – 5 April 2007) was a prominent Indian writer and  novelist in Kannada. He also worked as  a photographer, publisher, painter, naturalist, and environmentalist. He made a great impression in the Navya (\"new\") period of Kannada literature and inaugurated the Bandaaya Saahitya genre of protest literature with his short-story collection Abachoorina Post Offisu. He is the son of noted Kannada poet Kuvempu.\nAt early stages of his writing career, Tejaswi wrote poems but later concentrated on short stories, novels and essays. His distinctive style of writing is credited with heralding a new era in Kannada literature.",
+    "title": "Poornachandra Tejaswi"
+  },
+  "sowthadka_mahaganapathi_entrance_arch_chikmagalur": {
+    "img": null,
+    "desc": null,
+    "title": null
   }
 }
