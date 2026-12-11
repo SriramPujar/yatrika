@@ -67,6 +67,49 @@ def calculate_transit_api():
         return jsonify({"error": f"Transit calculation failed: {str(e)}"}), 500
 
 
+@planner_bp.route("/api/transit/rideshare_vehicles", methods=["GET", "POST"])
+def fetch_rideshare_vehicles_api():
+    """Auto-resolve pickup & dropoff locations and return Ola Outstation / Uber Intercity vehicle options."""
+    from backend.services.transit.transit_service import fetch_rideshare_vehicles
+
+    data = (request.get_json(silent=True) or {}) if request.is_json else request.values
+    provider = (data.get("provider") or "ola").strip()
+    source = (data.get("source") or "").strip()
+    dest = (data.get("destination") or "").strip()
+    travelers = int(data.get("travelers") or 2)
+    trip_type = (data.get("trip_type") or "one_way").strip()
+
+    s_lat = data.get("source_lat")
+    s_lon = data.get("source_lon")
+    d_lat = data.get("dest_lat")
+    d_lon = data.get("dest_lon")
+    try:
+        s_coords = (float(s_lat), float(s_lon)) if (s_lat not in (None, "", "null") and s_lon not in (None, "", "null")) else None
+    except Exception:
+        s_coords = None
+    try:
+        d_coords = (float(d_lat), float(d_lon)) if (d_lat not in (None, "", "null") and d_lon not in (None, "", "null")) else None
+    except Exception:
+        d_coords = None
+
+    if not source or not dest:
+        return jsonify({"error": "Both source and destination are required."}), 400
+
+    try:
+        res = fetch_rideshare_vehicles(
+            provider=provider,
+            source=source,
+            dest=dest,
+            travelers=travelers,
+            trip_type=trip_type,
+            source_coords=s_coords,
+            dest_coords=d_coords,
+        )
+        return jsonify(res)
+    except Exception as e:
+        return jsonify({"error": f"Rideshare vehicle fetch failed: {str(e)}"}), 500
+
+
 @planner_bp.route("/api/stays/search", methods=["GET"])
 def search_stays_api():
     """Search verified accommodations / base camps with live Google Hotels pricing & provider filtering."""

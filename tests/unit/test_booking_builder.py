@@ -206,7 +206,12 @@ class BookingBuilderUnitTestCase(unittest.TestCase):
         self.assertIn("Uber Intercity", operators)
         ola_sched = next(s for s in veh["schedules"] if s["operator"] == "Ola Outstation")
         uber_sched = next(s for s in veh["schedules"] if s["operator"] == "Uber Intercity")
-        self.assertEqual(ola_sched["booking_url"], "https://book.olacabs.com/outstation")
+        self.assertTrue(ola_sched["booking_url"].startswith("https://book.olacabs.com/outstation?"))
+        self.assertIn("lat=", ola_sched["booking_url"])
+        self.assertIn("drop_lat=", ola_sched["booking_url"])
+        self.assertIn("address=Bengaluru", ola_sched["booking_url"])
+        self.assertIn("drop_address=Chikmagalur", ola_sched["booking_url"])
+        self.assertIn("category=outstation", ola_sched["booking_url"])
         self.assertIn("m.uber.com/ul/?action=setPickup", uber_sched["booking_url"])
 
     def test_intermediate_bus_cab_adjustments_when_no_direct_mode(self):
@@ -284,6 +289,27 @@ class BookingBuilderUnitTestCase(unittest.TestCase):
         self.assertTrue(res_short_fl["intermediate"]["fallback_only"])
         self.assertIn("RedBus", [l["provider"] for l in res_short_fl["intermediate"]["links"]])
         self.assertIn("Ola Outstation", [l["provider"] for l in res_short_fl["intermediate"]["links"]])
+
+    def test_fetch_rideshare_vehicles_prefills_locations(self):
+        from backend.services.transit.transit_service import fetch_rideshare_vehicles
+
+        for prov, expected_first in (("ola", "Ola Mini Outstation"), ("uber", "Uber Go Intercity")):
+            res = fetch_rideshare_vehicles(prov, "Bengaluru", "Chikmagalur", travelers=3)
+            self.assertTrue(res["eligible"])
+            self.assertEqual(res["source"], "Bengaluru")
+            self.assertEqual(res["destination"], "Chikmagalur")
+            self.assertIsNotNone(res["source_lat"])
+            self.assertIsNotNone(res["dest_lat"])
+            self.assertGreater(res["distance_km"], 100)
+            self.assertEqual(len(res["vehicles"]), 3)
+            self.assertEqual(res["vehicles"][0]["name"], expected_first)
+            if prov == "ola":
+                self.assertIn("lat=", res["booking_url"])
+                self.assertIn("drop_lat=", res["booking_url"])
+                self.assertIn("drop_address=Chikmagalur", res["booking_url"])
+            else:
+                self.assertIn("m.uber.com/ul/?action=setPickup", res["booking_url"])
+                self.assertIn("dropoff[nickname]=Chikmagalur", res["booking_url"])
 
 
 if __name__ == "__main__":

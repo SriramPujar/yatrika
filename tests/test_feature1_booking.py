@@ -275,6 +275,22 @@ class Feature1BookingTestCase(unittest.TestCase):
         self.assertIn("No direct railway station in Coorg", ct_html)
         self.assertIn("Connecting Bus (Mysuru", ct_html)
         self.assertIn("Ola Outstation (Mysuru", ct_html)
+        self.assertIn("handleRideshareButtonClick", ct_html)
+        self.assertIn("rideshare_modal.js", ct_html)
+
+        # Verify /planner/api/transit/rideshare_vehicles fetches vehicles directly from source & destination
+        rs_resp = client.post("/planner/api/transit/rideshare_vehicles", json={
+            "provider": "ola",
+            "source": "Bengaluru",
+            "destination": "Chikmagalur",
+            "travelers": 2
+        })
+        self.assertEqual(rs_resp.status_code, 200)
+        rs_json = rs_resp.get_json()
+        self.assertTrue(rs_json["eligible"])
+        self.assertEqual(len(rs_json["vehicles"]), 3)
+        self.assertIn("lat=", rs_json["booking_url"])
+        self.assertIn("drop_lat=", rs_json["booking_url"])
 
     def test_build_hotel_deep_links_exact_dates_and_property(self):
         from backend.services.booking.booking_service import build_hotel_deep_links

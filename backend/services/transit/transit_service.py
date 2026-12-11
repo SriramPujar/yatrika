@@ -182,24 +182,10 @@ def calculate_vehicle_transit(source: str, dest: str, dist_km: float, vehicle_ty
     non_overland_kw = ("port blair", "andaman", "nicobar", "lakshadweep", "kavaratti", "havelock")
     is_island = any(k in source.lower() or k in dest.lower() for k in non_overland_kw)
     if vehicle_type.lower() in ("car", "cab") and not is_island and dist_km <= 1000.0:
-        from urllib.parse import quote_plus
+        from backend.services.booking.booking_service import build_ola_uber_deep_links
         ola_fare = round((max(float(dist_km), 150.0) * 12.5 + 300 + tolls) * 1.05)
         uber_fare = round((max(float(dist_km), 80.0) * 13.5 + tolls) * 1.05)
-        uber_url = "https://www.uber.com/in/en/ride/intercity/"
-        try:
-            from backend.agents_models.coord_resolver import resolve_destination_coords
-            s_c = resolve_destination_coords(source)
-            d_c = resolve_destination_coords(dest)
-            if s_c and d_c:
-                uber_url = (
-                    f"https://m.uber.com/ul/?action=setPickup"
-                    f"&pickup[latitude]={s_c[0]}&pickup[longitude]={s_c[1]}"
-                    f"&pickup[nickname]={quote_plus(source)}&pickup[formatted_address]={quote_plus(source)}"
-                    f"&dropoff[latitude]={d_c[0]}&dropoff[longitude]={d_c[1]}"
-                    f"&dropoff[nickname]={quote_plus(dest)}&dropoff[formatted_address]={quote_plus(dest)}"
-                )
-        except Exception:
-            pass
+        deep = build_ola_uber_deep_links(source, dest)
 
         rideshare_entries = [
             {
@@ -212,7 +198,13 @@ def calculate_vehicle_transit(source: str, dest: str, dist_km: float, vehicle_ty
                 "fare_per_seat": ola_fare,
                 "total": ola_fare,
                 "fuel_liters": fuel_liters,
-                "booking_url": "https://book.olacabs.com/outstation",
+                "booking_url": deep["ola_url"],
+                "pickup": deep["source"],
+                "dropoff": deep["destination"],
+                "pickup_lat": deep["source_lat"],
+                "pickup_lon": deep["source_lon"],
+                "dropoff_lat": deep["dest_lat"],
+                "dropoff_lon": deep["dest_lon"],
                 "provider": "Ola Outstation",
                 "details": "One-way & round-trip city-to-city packages · Tolls & state tax extra"
             },
@@ -226,7 +218,13 @@ def calculate_vehicle_transit(source: str, dest: str, dist_km: float, vehicle_ty
                 "fare_per_seat": uber_fare,
                 "total": uber_fare,
                 "fuel_liters": fuel_liters,
-                "booking_url": uber_url,
+                "booking_url": deep["uber_url"],
+                "pickup": deep["source"],
+                "dropoff": deep["destination"],
+                "pickup_lat": deep["source_lat"],
+                "pickup_lon": deep["source_lon"],
+                "dropoff_lat": deep["dest_lat"],
+                "dropoff_lon": deep["dest_lon"],
                 "provider": "Uber Intercity",
                 "details": "Upfront intercity estimate + multi-day return · Tolls & state tax extra"
             }
@@ -346,5 +344,220 @@ def calculate_intercity_transit(source: str, dest: str, selected_mode: str = "ca
         "dest_perception": agent_res["dest_perception"],
         "chosen_details": chosen,
         "all_options": options
+    }
+
+
+def fetch_rideshare_vehicles(
+    provider: str,
+    source: str,
+    dest: str,
+    travelers: int = 2,
+    trip_type: str = "one_way",
+    source_coords: tuple = None,
+    dest_coords: tuple = None,
+) -> dict:
+    """
+    Resolve source & destination coordinates, road distance, duration, and calibrated
+    intercity vehicle fleet details (Mini, Sedan, SUV/XL) for Ola Outstation or Uber Intercity,
+    along with an exact coordinate-prefilled external booking link.
+    """
+    from backend.agents_models.coord_resolver import resolve_destination_coords
+    from backend.services.booking.booking_service import build_ola_uber_deep_links, is_same_place
+
+    src_clean = str(source or "").strip() or "Bengaluru"
+    dst_clean = str(dest or "").strip() or "Chikmagalur"
+    prov_low = str(provider or "ola").strip().lower()
+    is_uber = "uber" in prov_low
+    trav = max(1, int(travelers or 1))
+
+    s_c = source_coords if (source_coords and None not in source_coords) else resolve_destination_coords(src_clean)
+    d_c = dest_coords if (dest_coords and None not in dest_coords) else resolve_destination_coords(dst_clean)
+
+    # Nominatim fallback only if offline resolver didn't find coordinates
+    headers = {"User-Agent": "TravelPlannerAgent/1.0 (RideshareLookup)"}
+    if not s_c:
+        try:
+            r = requests.get(
+                f"https://nominatim.openstreetmap.org/search?format=json&q={requests.utils.quote(src_clean)}&limit=1",
+                headers=headers, timeout=4
+            ).json()
+            if r:
+                s_c = (float(r[0]["lat"]), float(r[0]["lon"]))
+        except Exception:
+            pass
+    if not d_c:
+        try:
+            r = requests.get(
+                f"https://nominatim.openstreetmap.org/search?format=json&q={requests.utils.quote(dst_clean)}&limit=1",
+                headers=headers, timeout=4
+            ).json()
+            if r:
+                d_c = (float(r[0]["lat"]), float(r[0]["lon"]))
+        except Exception:
+            pass
+
+    if is_same_place(src_clean, dst_clean):
+        dist_km = 12.0
+    elif s_c and d_c:
+        dlat = math.radians(float(d_c[0]) - float(s_c[0]))
+        dlon = math.radians(float(d_c[1]) - float(s_c[1]))
+        a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(float(s_c[0]))) * math.cos(math.radians(float(d_c[0]))) * math.sin(dlon / 2) ** 2
+        dist_km = round(6371.0 * (2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))) * 1.25, 1)
+    else:
+        dist_km = estimate_distance_km(src_clean, dst_clean)
+
+    travel_hours = max(0.5, round(dist_km / 56.0, 1))
+    dur_h = int(travel_hours)
+    dur_m = int(round((travel_hours - dur_h) * 60))
+    duration_text = f"{dur_h}h {dur_m}m" if dur_h > 0 else f"{max(15, dur_m)}m"
+    tolls = round(dist_km * TOLL_RATE_PER_KM)
+
+    deep = build_ola_uber_deep_links(src_clean, dst_clean, s_coords=s_c, d_coords=d_c)
+    deep_link_url = deep["uber_url"] if is_uber else deep["ola_url"]
+
+    non_overland_kw = ("port blair", "andaman", "nicobar", "lakshadweep", "kavaratti", "havelock")
+    is_island = any(k in src_clean.lower() or k in dst_clean.lower() for k in non_overland_kw)
+    eligible = (not is_same_place(src_clean, dst_clean)) and (not is_island) and (dist_km <= 1000.0)
+
+    if is_uber:
+        specs = [
+            {
+                "id": "uber_go_intercity",
+                "name": "Uber Go Intercity",
+                "sample_cars": "WagonR, Tiago, Celerio (AC)",
+                "seats": 4,
+                "luggage": "2 Cabin Bags",
+                "rate_km": 12.0,
+                "min_km": 70.0,
+                "batta": 0,
+                "extra_km_rate": 12.5,
+                "eta_mins": 6,
+                "badge": "Best Value",
+                "highlights": "Upfront one-way estimate · Free 60 mins wait buffer"
+            },
+            {
+                "id": "uber_sedan_intercity",
+                "name": "Uber Intercity Sedan",
+                "sample_cars": "Maruti Dzire, Honda Amaze, Aura (AC)",
+                "seats": 4,
+                "luggage": "3 Bags",
+                "rate_km": 13.5,
+                "min_km": 80.0,
+                "batta": 0,
+                "extra_km_rate": 14.0,
+                "eta_mins": 8,
+                "badge": "Recommended",
+                "highlights": "Reserved boot space · Up to 90-day advance booking"
+            },
+            {
+                "id": "uber_xl_intercity",
+                "name": "Uber XL Intercity",
+                "sample_cars": "Toyota Innova, Maruti Ertiga, Kia Carens (AC)",
+                "seats": 6,
+                "luggage": "4 Large Bags",
+                "rate_km": 18.5,
+                "min_km": 80.0,
+                "batta": 0,
+                "extra_km_rate": 19.0,
+                "eta_mins": 11,
+                "badge": "Family & Group SUV",
+                "highlights": "Spacious 6-seater AC SUV · Ideal for highway & ghats"
+            }
+        ]
+    else:
+        specs = [
+            {
+                "id": "ola_mini_outstation",
+                "name": "Ola Mini Outstation",
+                "sample_cars": "Maruti Swift, Tiago, i10 Grand (AC)",
+                "seats": 4,
+                "luggage": "2 Cabin Bags",
+                "rate_km": 11.0,
+                "min_km": 150.0,
+                "batta": 250,
+                "extra_km_rate": 11.5,
+                "eta_mins": 5,
+                "badge": "Economy Outstation",
+                "highlights": "Verified highway drivers · One-way & multi-day return"
+            },
+            {
+                "id": "ola_prime_sedan",
+                "name": "Ola Prime Sedan",
+                "sample_cars": "Maruti Dzire, Toyota Etios, Xcent (AC)",
+                "seats": 4,
+                "luggage": "3 Bags",
+                "rate_km": 12.5,
+                "min_km": 150.0,
+                "batta": 300,
+                "extra_km_rate": 13.0,
+                "eta_mins": 7,
+                "badge": "Most Booked",
+                "highlights": "Top-rated chauffeur · Free Wi-Fi & highway permit support"
+            },
+            {
+                "id": "ola_prime_suv",
+                "name": "Ola Prime SUV",
+                "sample_cars": "Toyota Innova Crysta, Ertiga, Marazzo (AC)",
+                "seats": 7,
+                "luggage": "4 Large Bags",
+                "rate_km": 17.5,
+                "min_km": 150.0,
+                "batta": 400,
+                "extra_km_rate": 18.0,
+                "eta_mins": 10,
+                "badge": "Spacious 6-7 Seater",
+                "highlights": "Comfort 6-7 seater AC SUV · Extra luggage & hill-climb ready"
+            }
+        ]
+
+    vehicles = []
+    for sp in specs:
+        billable = max(float(dist_km), sp["min_km"])
+        one_way = round((billable * sp["rate_km"] + sp["batta"] + tolls) * 1.05)
+        round_trip = round((max(float(dist_km) * 2.0, sp["min_km"] * 1.6) * sp["rate_km"] + sp["batta"] * 2 + tolls * 2) * 1.05)
+        vehicles.append({
+            "id": sp["id"],
+            "name": sp["name"],
+            "sample_cars": sp["sample_cars"],
+            "seats": sp["seats"],
+            "luggage": sp["luggage"],
+            "ac": True,
+            "one_way_fare": one_way,
+            "round_trip_fare": round_trip,
+            "per_person_one_way": round(one_way / trav),
+            "per_person_round_trip": round(round_trip / trav),
+            "extra_km_rate": sp["extra_km_rate"],
+            "tolls_estimate": tolls,
+            "driver_allowance": sp["batta"],
+            "eta_mins": sp["eta_mins"],
+            "badge": sp["badge"],
+            "highlights": sp["highlights"],
+            "booking_url": deep_link_url
+        })
+
+    return {
+        "provider": "Uber Intercity" if is_uber else "Ola Outstation",
+        "provider_key": "uber" if is_uber else "ola",
+        "eligible": eligible,
+        "source": src_clean,
+        "destination": dst_clean,
+        "source_lat": deep["source_lat"],
+        "source_lon": deep["source_lon"],
+        "dest_lat": deep["dest_lat"],
+        "dest_lon": deep["dest_lon"],
+        "distance_km": dist_km,
+        "duration_text": duration_text,
+        "tolls_estimate": tolls,
+        "trip_type": trip_type,
+        "travelers": trav,
+        "booking_url": deep_link_url,
+        "ola_url": deep["ola_url"],
+        "uber_url": deep["uber_url"],
+        "vehicles": vehicles,
+        "notice": (
+            f"Auto-captured pickup ({src_clean}) to drop-off ({dst_clean}) · ~{dist_km} km ({duration_text})"
+            if eligible
+            else f"Outstation intercity cabs are not operated on {src_clean} → {dst_clean}."
+        )
     }
 

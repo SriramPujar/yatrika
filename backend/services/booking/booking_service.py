@@ -12,7 +12,7 @@ import re
 import json
 from datetime import date, timedelta
 from typing import Dict, Any, List, Optional
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, quote
 
 
 # ── Railway Station Code Dictionary (Major Indian Cities & Tech Hubs) ──────
@@ -170,6 +170,66 @@ def _extract_hub_city(hub_name: str, fallback: str = "Bengaluru") -> str:
     return cleaned or fallback
 
 
+def build_ola_uber_deep_links(
+    src_city: str,
+    dest_city: str,
+    s_coords: Optional[tuple] = None,
+    d_coords: Optional[tuple] = None,
+) -> Dict[str, Any]:
+    """Build exact source & destination prefilled deep links and coordinates for Ola Outstation and Uber Intercity."""
+    src_clean = str(src_city or "").strip() or "Bengaluru"
+    dest_clean = str(dest_city or "").strip() or "Chikmagalur"
+    if not (s_coords and d_coords):
+        try:
+            from backend.agents_models.coord_resolver import resolve_destination_coords
+            if not s_coords:
+                s_coords = resolve_destination_coords(src_clean)
+            if not d_coords:
+                d_coords = resolve_destination_coords(dest_clean)
+        except Exception:
+            pass
+
+    s_lat = float(s_coords[0]) if s_coords and len(s_coords) >= 2 else None
+    s_lon = float(s_coords[1]) if s_coords and len(s_coords) >= 2 else None
+    d_lat = float(d_coords[0]) if d_coords and len(d_coords) >= 2 else None
+    d_lon = float(d_coords[1]) if d_coords and len(d_coords) >= 2 else None
+
+    src_enc = quote(src_clean, safe="")
+    dest_enc = quote(dest_clean, safe="")
+
+    if s_lat is not None and s_lon is not None and d_lat is not None and d_lon is not None:
+        ola_url = (
+            f"https://book.olacabs.com/outstation?"
+            f"lat={s_lat}&lng={s_lon}&address={src_enc}"
+            f"&drop_lat={d_lat}&drop_lng={d_lon}&drop_address={dest_enc}&category=outstation"
+        )
+        uber_url = (
+            f"https://m.uber.com/ul/?action=setPickup"
+            f"&pickup[latitude]={s_lat}&pickup[longitude]={s_lon}"
+            f"&pickup[nickname]={src_enc}&pickup[formatted_address]={src_enc}"
+            f"&dropoff[latitude]={d_lat}&dropoff[longitude]={d_lon}"
+            f"&dropoff[nickname]={dest_enc}&dropoff[formatted_address]={dest_enc}"
+        )
+    else:
+        ola_url = f"https://book.olacabs.com/outstation?address={src_enc}&drop_address={dest_enc}&category=outstation"
+        uber_url = (
+            f"https://m.uber.com/ul/?action=setPickup"
+            f"&pickup[nickname]={src_enc}&pickup[formatted_address]={src_enc}"
+            f"&dropoff[nickname]={dest_enc}&dropoff[formatted_address]={dest_enc}"
+        )
+
+    return {
+        "ola_url": ola_url,
+        "uber_url": uber_url,
+        "source": src_clean,
+        "destination": dest_clean,
+        "source_lat": s_lat,
+        "source_lon": s_lon,
+        "dest_lat": d_lat,
+        "dest_lon": d_lon,
+    }
+
+
 def _build_intercity_cab_links(src_city: str, dest_city: str, dist_km: float,
                                trip_badge: str = "") -> List[Dict[str, str]]:
     """Build Ola Outstation, Uber Intercity, and Google Maps Drive links between two overland cities."""
@@ -177,28 +237,18 @@ def _build_intercity_cab_links(src_city: str, dest_city: str, dist_km: float,
     if is_same_place(src_city, dest_city):
         return cab_links
     if dist_km <= 1000.0:
-        ola_url = "https://book.olacabs.com/outstation"
-        uber_url = "https://www.uber.com/in/en/ride/intercity/"
-        try:
-            from backend.agents_models.coord_resolver import resolve_destination_coords
-            s_coords = resolve_destination_coords(src_city)
-            d_coords = resolve_destination_coords(dest_city)
-            if s_coords and d_coords:
-                uber_url = (
-                    f"https://m.uber.com/ul/?action=setPickup"
-                    f"&pickup[latitude]={s_coords[0]}&pickup[longitude]={s_coords[1]}"
-                    f"&pickup[nickname]={quote_plus(src_city)}&pickup[formatted_address]={quote_plus(src_city)}"
-                    f"&dropoff[latitude]={d_coords[0]}&dropoff[longitude]={d_coords[1]}"
-                    f"&dropoff[nickname]={quote_plus(dest_city)}&dropoff[formatted_address]={quote_plus(dest_city)}"
-                )
-        except Exception:
-            pass
-
+        deep = build_ola_uber_deep_links(src_city, dest_city)
         cab_links.extend([
             {
                 "provider": "Ola Outstation",
                 "name": "Ola Outstation",
-                "url": ola_url,
+                "url": deep["ola_url"],
+                "pickup": deep["source"],
+                "dropoff": deep["destination"],
+                "pickup_lat": deep["source_lat"],
+                "pickup_lon": deep["source_lon"],
+                "dropoff_lat": deep["dest_lat"],
+                "dropoff_lon": deep["dest_lon"],
                 "label": f"Book Ola Outstation ({src_city} → {dest_city})",
                 "badge": trip_badge or "Intercity Sedan & SUV",
                 "icon": "bi-taxi-front-fill"
@@ -206,7 +256,13 @@ def _build_intercity_cab_links(src_city: str, dest_city: str, dist_km: float,
             {
                 "provider": "Uber Intercity",
                 "name": "Uber Intercity",
-                "url": uber_url,
+                "url": deep["uber_url"],
+                "pickup": deep["source"],
+                "dropoff": deep["destination"],
+                "pickup_lat": deep["source_lat"],
+                "pickup_lon": deep["source_lon"],
+                "dropoff_lat": deep["dest_lat"],
+                "dropoff_lon": deep["dest_lon"],
                 "label": f"Book Uber Intercity ({src_city} → {dest_city})",
                 "badge": trip_badge or f"{src_city} ➔ {dest_city}",
                 "icon": "bi-car-front-fill"

@@ -3158,11 +3158,14 @@ function renderOverview() {
   const _dstAir = _wizDirectAirMap[_dstK] || '';
   const _approxDist = Number(State.transitOptions?.[State.activeTransitTab || 'train']?.distance_km || transitDist || 300);
 
-  const olaOutstationUrl = 'https://book.olacabs.com/outstation';
+  const olaOutstationUrl = (State.sourceLat && State.sourceLon && State.destLat && State.destLon)
+    ? `https://book.olacabs.com/outstation?lat=${State.sourceLat}&lng=${State.sourceLon}&address=${encodeURIComponent(srcCity)}&drop_lat=${State.destLat}&drop_lng=${State.destLon}&drop_address=${encodeURIComponent(destCity)}&category=outstation`
+    : `https://book.olacabs.com/outstation?address=${encodeURIComponent(srcCity)}&drop_address=${encodeURIComponent(destCity)}&category=outstation`;
   const uberIntercityUrl = (State.sourceLat && State.sourceLon && State.destLat && State.destLon)
     ? `https://m.uber.com/ul/?action=setPickup&pickup[latitude]=${State.sourceLat}&pickup[longitude]=${State.sourceLon}&pickup[nickname]=${encodeURIComponent(srcCity)}&pickup[formatted_address]=${encodeURIComponent(srcCity)}&dropoff[latitude]=${State.destLat}&dropoff[longitude]=${State.destLon}&dropoff[nickname]=${encodeURIComponent(destCity)}&dropoff[formatted_address]=${encodeURIComponent(destCity)}`
-    : 'https://www.uber.com/in/en/ride/intercity/';
+    : `https://m.uber.com/ul/?action=setPickup&pickup[nickname]=${encodeURIComponent(srcCity)}&pickup[formatted_address]=${encodeURIComponent(srcCity)}&dropoff[nickname]=${encodeURIComponent(destCity)}&dropoff[formatted_address]=${encodeURIComponent(destCity)}`;
   const gmapsDriveUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(srcCity)}&destination=${encodeURIComponent(destCity)}&travelmode=driving`;
+  const rsAttr = (prov) => `data-provider="${prov}" data-source="${srcCity.replace(/"/g, '&quot;')}" data-dest="${destCity.replace(/"/g, '&quot;')}" data-src-lat="${State.sourceLat || ''}" data-src-lon="${State.sourceLon || ''}" data-dst-lat="${State.destLat || ''}" data-dst-lon="${State.destLon || ''}" data-travelers="${trav}" onclick="return window.handleRideshareButtonClick(event, this);"`;
   const rbCorridorUrl = (_srcSlug && _dstSlug && _srcSlug !== _dstSlug)
     ? `https://www.redbus.in/bus-tickets/${encodeURIComponent(_srcSlug)}-to-${encodeURIComponent(_dstSlug)}${_wizDateDdMmYyyy ? '?DOJ=' + _wizDateDdMmYyyy : ''}`
     : '';
@@ -3176,10 +3179,10 @@ function renderOverview() {
     }
     if (_approxDist <= 1000) {
       out += `
-        <a href="${olaOutstationUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+        <a href="${olaOutstationUrl}" target="_blank" rel="noopener noreferrer" ${rsAttr('Ola Outstation')} class="btn btn-sm btn-success text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
           <i class="bi bi-taxi-front-fill me-1"></i>Ola Outstation
         </a>
-        <a href="${uberIntercityUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+        <a href="${uberIntercityUrl}" target="_blank" rel="noopener noreferrer" ${rsAttr('Uber Intercity')} class="btn btn-sm btn-dark text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
           <i class="bi bi-car-front-fill me-1"></i>Uber Intercity
         </a>`;
     }
@@ -3255,10 +3258,10 @@ function renderOverview() {
     if (!_isIsland) {
       if (_approxDist <= 1000) {
         transitBookButtonsHtml = `
-          <a href="${olaOutstationUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+          <a href="${olaOutstationUrl}" target="_blank" rel="noopener noreferrer" ${rsAttr('Ola Outstation')} class="btn btn-sm btn-success text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
             <i class="bi bi-taxi-front-fill me-1"></i>Ola Outstation
           </a>
-          <a href="${uberIntercityUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
+          <a href="${uberIntercityUrl}" target="_blank" rel="noopener noreferrer" ${rsAttr('Uber Intercity')} class="btn btn-sm btn-dark text-white py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
             <i class="bi bi-car-front-fill me-1"></i>Uber Intercity
           </a>
           <a href="${gmapsDriveUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-1 px-3 rounded-pill fw-bold extra-small text-decoration-none">
@@ -5396,7 +5399,7 @@ function renderActiveTransitOptions() {
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
               <div class="extra-small text-muted">${c.details || `Includes Fuel & NHAI Fastag Tolls • AC Vehicle`}</div>
               <div class="d-flex align-items-center gap-2 flex-wrap">
-                ${c.booking_url ? `<a href="${c.booking_url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="btn btn-xs ${c.operator.includes('Ola') ? 'btn-success' : 'btn-dark'} text-white rounded-pill px-2 py-0 extra-small fw-bold text-decoration-none"><i class="bi bi-box-arrow-up-right me-1"></i>Book on ${c.provider || c.operator}</a>` : ''}
+                ${c.booking_url ? `<a href="${c.booking_url}" target="_blank" rel="noopener noreferrer" data-provider="${c.provider || c.operator}" data-source="${String(c.pickup || State.source || '').replace(/"/g, '&quot;')}" data-dest="${String(c.dropoff || State.dest || '').replace(/"/g, '&quot;')}" data-src-lat="${c.pickup_lat || State.sourceLat || ''}" data-src-lon="${c.pickup_lon || State.sourceLon || ''}" data-dst-lat="${c.dropoff_lat || State.destLat || ''}" data-dst-lon="${c.dropoff_lon || State.destLon || ''}" data-travelers="${travelers}" onclick="return window.handleRideshareButtonClick(event, this);" class="btn btn-xs ${c.operator.includes('Ola') ? 'btn-success' : 'btn-dark'} text-white rounded-pill px-2 py-0 extra-small fw-bold text-decoration-none"><i class="bi bi-box-arrow-up-right me-1"></i>Book on ${c.provider || c.operator}</a>` : ''}
                 <span class="last-mile-badge"><i class="bi bi-geo-alt-fill me-1"></i>0 km Last-Mile (Drops at Stay Porch)</span>
               </div>
             </div>

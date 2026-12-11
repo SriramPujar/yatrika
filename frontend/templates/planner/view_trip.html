@@ -747,7 +747,8 @@
                 <li class="dropdown-header text-uppercase fw-bold text-muted small px-3 py-1">Outstation Cabs &amp; Driving Route</li>
                 {% for c_link in booking_links.cabs %}
                 <li>
-                  <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ c_link.url }}" target="_blank" rel="noopener noreferrer">
+                  <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ c_link.url }}" target="_blank" rel="noopener noreferrer"
+                     {% if 'Ola' in c_link.provider or 'Uber' in c_link.provider %}data-provider="{{ c_link.provider }}" data-source="{{ c_link.pickup or src_city }}" data-dest="{{ c_link.dropoff or dest_city }}" data-src-lat="{{ c_link.pickup_lat if c_link.pickup_lat is not none else '' }}" data-src-lon="{{ c_link.pickup_lon if c_link.pickup_lon is not none else '' }}" data-dst-lat="{{ c_link.dropoff_lat if c_link.dropoff_lat is not none else '' }}" data-dst-lon="{{ c_link.dropoff_lon if c_link.dropoff_lon is not none else '' }}" data-travelers="{{ trav }}" onclick="return window.handleRideshareButtonClick(event, this);"{% endif %}>
                     <span><i class="bi {{ c_link.icon }} me-2 text-primary"></i>{{ c_link.name }}</span>
                     <span class="badge bg-light text-dark border extra-small">{{ c_link.badge }}</span>
                   </a>
@@ -759,7 +760,8 @@
                 <li class="dropdown-header text-uppercase fw-bold text-warning-emphasis small px-3 py-1">Connecting Bus &amp; Cab Adjustment</li>
                 {% for i_link in booking_links.intermediate.links[:4] %}
                 <li>
-                  <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ i_link.url }}" target="_blank" rel="noopener noreferrer">
+                  <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ i_link.url }}" target="_blank" rel="noopener noreferrer"
+                     {% if 'Ola' in i_link.provider or 'Uber' in i_link.provider %}data-provider="{{ i_link.provider }}" data-source="{{ i_link.pickup or src_city }}" data-dest="{{ i_link.dropoff or dest_city }}" data-src-lat="{{ i_link.pickup_lat if i_link.pickup_lat is not none else '' }}" data-src-lon="{{ i_link.pickup_lon if i_link.pickup_lon is not none else '' }}" data-dst-lat="{{ i_link.dropoff_lat if i_link.dropoff_lat is not none else '' }}" data-dst-lon="{{ i_link.dropoff_lon if i_link.dropoff_lon is not none else '' }}" data-travelers="{{ trav }}" onclick="return window.handleRideshareButtonClick(event, this);"{% endif %}>
                     <span><i class="bi {{ i_link.icon }} me-2 text-primary"></i>{{ i_link.name }}</span>
                     <span class="badge bg-warning-subtle text-dark border extra-small">{{ i_link.badge }}</span>
                   </a>
@@ -857,7 +859,9 @@
           {% else %}
             {% if booking_links and booking_links.cabs %}
               {% for c_link in booking_links.cabs[:3] %}
-              <a href="{{ c_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm {% if 'Ola' in c_link.name %}btn-success text-white fw-bold{% elif 'Uber' in c_link.name %}btn-dark text-white fw-bold{% else %}btn-outline-primary fw-semibold{% endif %} py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
+              <a href="{{ c_link.url }}" target="_blank" rel="noopener noreferrer"
+                 {% if 'Ola' in c_link.provider or 'Uber' in c_link.provider %}data-provider="{{ c_link.provider }}" data-source="{{ c_link.pickup or src_city }}" data-dest="{{ c_link.dropoff or dest_city }}" data-src-lat="{{ c_link.pickup_lat if c_link.pickup_lat is not none else '' }}" data-src-lon="{{ c_link.pickup_lon if c_link.pickup_lon is not none else '' }}" data-dst-lat="{{ c_link.dropoff_lat if c_link.dropoff_lat is not none else '' }}" data-dst-lon="{{ c_link.dropoff_lon if c_link.dropoff_lon is not none else '' }}" data-travelers="{{ trav }}" onclick="return window.handleRideshareButtonClick(event, this);"{% endif %}
+                 class="btn btn-sm {% if 'Ola' in c_link.name %}btn-success text-white fw-bold{% elif 'Uber' in c_link.name %}btn-dark text-white fw-bold{% else %}btn-outline-primary fw-semibold{% endif %} py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
                 <i class="bi {{ c_link.icon }} me-1"></i>{{ c_link.name }}
               </a>
               {% endfor %}
@@ -871,7 +875,9 @@
               {% if booking_links.intermediate.links %}
               <div class="d-flex gap-2 flex-wrap">
                 {% for i_link in booking_links.intermediate.links[:3] %}
-                <a href="{{ i_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-xs {% if 'Bus' in i_link.name or 'RedBus' in i_link.provider %}btn-danger text-white{% elif 'Ola' in i_link.provider %}btn-success text-white{% elif 'Uber' in i_link.provider %}btn-dark text-white{% else %}btn-outline-dark{% endif %} fw-bold py-0 px-2 rounded-pill" style="font-size: 0.7rem;">
+                <a href="{{ i_link.url }}" target="_blank" rel="noopener noreferrer"
+                   {% if 'Ola' in i_link.provider or 'Uber' in i_link.provider %}data-provider="{{ i_link.provider }}" data-source="{{ i_link.pickup or src_city }}" data-dest="{{ i_link.dropoff or dest_city }}" data-src-lat="{{ i_link.pickup_lat if i_link.pickup_lat is not none else '' }}" data-src-lon="{{ i_link.pickup_lon if i_link.pickup_lon is not none else '' }}" data-dst-lat="{{ i_link.dropoff_lat if i_link.dropoff_lat is not none else '' }}" data-dst-lon="{{ i_link.dropoff_lon if i_link.dropoff_lon is not none else '' }}" data-travelers="{{ trav }}" onclick="return window.handleRideshareButtonClick(event, this);"{% endif %}
+                   class="btn btn-xs {% if 'Bus' in i_link.name or 'RedBus' in i_link.provider %}btn-danger text-white{% elif 'Ola' in i_link.provider %}btn-success text-white{% elif 'Uber' in i_link.provider %}btn-dark text-white{% else %}btn-outline-dark{% endif %} fw-bold py-0 px-2 rounded-pill" style="font-size: 0.7rem;">
                   <i class="bi {{ i_link.icon }} me-1"></i>{{ i_link.name }}
                 </a>
                 {% endfor %}
@@ -2148,7 +2154,17 @@ document.addEventListener("DOMContentLoaded", () => {
         transitUrl = {{ (booking_links.intermediate.links[0].url if booking_links and booking_links.intermediate and booking_links.intermediate.links else '""')|tojson }};
       }
       if (transitUrl) {
-        window.open(transitUrl, '_blank', 'noopener,noreferrer');
+        if ((transitUrl.includes('olacabs.com') || transitUrl.includes('uber.com')) && typeof window.openRideshareFetcher === 'function') {
+          window.openRideshareFetcher({
+            provider: transitUrl.includes('uber') ? 'Uber Intercity' : 'Ola Outstation',
+            source: tripSrc,
+            destination: tripDest,
+            travelers: {{ trav|default(2) }},
+            fallbackUrl: transitUrl
+          });
+        } else {
+          window.open(transitUrl, '_blank', 'noopener,noreferrer');
+        }
       }
     } else {
       const defaultUrl = {{ (booking_links.hotels[0].url if booking_links and booking_links.hotels else '""')|tojson }} || `https://www.google.com/travel/search?q=${encodeURIComponent(tripStay + ', ' + tripDest)}`;
@@ -2169,5 +2185,6 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/rideshare_modal.js') }}?v=1.0"></script>
 <script src="{{ url_for('static', filename='js/trip_view.js') }}?v=1.4"></script>
 {% endblock %}
