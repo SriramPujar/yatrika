@@ -311,6 +311,140 @@ class BookingBuilderUnitTestCase(unittest.TestCase):
                 self.assertIn("m.uber.com/ul/?action=setPickup", res["booking_url"])
                 self.assertIn("dropoff[nickname]=Chikmagalur", res["booking_url"])
 
+    def test_hubli_to_puri_intermediate_station_without_duplicates(self):
+        from backend.services.transit.railway_ai import fetch_railway_ai_fares
+
+        rail = fetch_railway_ai_fares("Hubli", "Puri", 1520.0, travelers=2)
+        self.assertFalse(rail["has_direct_hub"])
+        self.assertTrue(rail["intermediate_adjustment"]["needed"])
+        self.assertFalse(rail["intermediate_adjustment"]["fallback_only"])
+        self.assertEqual(rail["intermediate_adjustment"]["hub_code"], "BBS")
+        self.assertEqual(rail["intermediate_adjustment"]["hub_city"], "Bhubaneswar")
+
+        # Connecting cab & bus options from Bhubaneswar -> Puri with zero duplicates
+        cab_opts = rail["intermediate_adjustment"]["cab_options"]
+        bus_opts = rail["intermediate_adjustment"]["bus_options"]
+        self.assertEqual([c["provider"] for c in cab_opts], ["Ola Outstation", "Uber Intercity", "Outstation Sedan Cab"])
+        self.assertEqual([b["provider"] for b in bus_opts], ["RedBus"])
+        for opt in cab_opts + bus_opts:
+            self.assertEqual(opt["pickup"], "Bhubaneswar")
+            self.assertEqual(opt["dropoff"], "Puri")
+
+        # Schedules must not contain duplicate train numbers or duplicate intermediate stations for the same train
+        sched_keys = [(s["train_number"], s.get("intermediate_hub_code", "")) for s in rail["schedules"]]
+        self.assertEqual(len(sched_keys), len(set(sched_keys)))
+        self.assertEqual(rail["schedules"][0]["train_number"], "18048")
+        self.assertEqual(rail["schedules"][0]["intermediate_hub_code"], "BBS")
+
+        # Booking links should point ConfirmTkt to UBL->BBS and intermediate links to Bhubaneswar->Puri with zero duplicates
+        bl = build_booking_links({
+            "source": "Hubli",
+            "destination": "Puri",
+            "transport": "train",
+            "start_date": "2026-12-20",
+            "end_date": "2026-12-23",
+        })
+        ct = next(t for t in bl["trains"] if t["provider"] == "ConfirmTkt")
+        self.assertIn("/from/UBL/to/BBS/", ct["url"])
+        self.assertTrue(bl["intermediate"]["needed"])
+        self.assertEqual(bl["intermediate"]["hub_code"], "BBS")
+        self.assertEqual(bl["intermediate"]["hub_city"], "Bhubaneswar")
+
+        inter_links = bl["intermediate"]["links"]
+        inter_providers = [l["provider"] for l in inter_links]
+        self.assertEqual(len(inter_providers), len(set(inter_providers)))
+        self.assertIn("RedBus", inter_providers)
+        self.assertIn("Ola Outstation", inter_providers)
+        self.assertIn("Uber Intercity", inter_providers)
+        rb = next(l for l in inter_links if l["provider"] == "RedBus")
+        self.assertIn("bhubaneswar-to-puri", rb["url"])
+
+        # Direct rail corridor (Bengaluru -> Puri) remains direct with no false intermediate adjustment
+        direct_rail = fetch_railway_ai_fares("Bengaluru", "Puri", 1529.0, travelers=2)
+        self.assertTrue(direct_rail["has_direct_hub"])
+        self.assertFalse(direct_rail["intermediate_adjustment"]["needed"])
+        self.assertTrue(any(s["is_direct"] for s in direct_rail["schedules"]))
+
+    def test_non_familiar_city_hotels_no_cross_city_leaks_or_duplicates(self):
+        from backend.services.booking.verified_hotels import (
+            discover_verified_hotels_for_city,
+            get_verified_hotels_for_destination,
+            canonical_hotel_name_key,
+        )
+        from backend.agents_models.safety_model import AccommodationsSafetyModel
+
+        # Ballari must never alias to Hampi resorts or leak Bangalore hotels
+        self.assertIsNone(get_verified_hotels_for_destination("Ballari"))
+        ballari_hotels = discover_verified_hotels_for_city("Ballari", limit=15)
+        self.assertGreaterEqual(len(ballari_hotels), 3)
+        keys = [canonical_hotel_name_key(h["name"], "Ballari") for h in ballari_hotels]
+        self.assertEqual(len(keys), len(set(keys)), "Duplicate hotels returned for Ballari")
+        for h in ballari_hotels:
+            low = f"{h.get('name', '')} {h.get('address', '')}".lower()
+            self.assertNotIn("hampi", low)
+            self.assertNotIn("bangalore", low)
+            self.assertNotIn("mugthihalli", low)
+
+        # Tiered model accommodations for Ballari contain zero duplicates and zero fabricated resort names
+        safety = AccommodationsSafetyModel()
+        base = safety.select_base_camp("Ballari", travel_style="standard", max_price=4000)
+        tiered = safety.get_tiered_accommodations("Ballari", base, max_price=4000)
+        all_names = []
+        for tk in ("budget_hotels", "mid_range_hotels", "luxury_hotels"):
+            for item in tiered.get(tk, []) or []:
+                all_names.append(canonical_hotel_name_key(item["name"], "Ballari"))
+                self.assertNotIn("woodstock green", item["name"].lower())
+                self.assertNotIn("mugthihalli", str(item.get("address", "")).lower())
+        self.assertEqual(len(all_names), len(set(all_names)))
+
+    def test_multi_ota_links_and_prefilled_non_familiar_transit(self):
+        # 1. Hotel with live-discovered multi-OTA links exposes only those verified OTAs + Google entity URL
+        links = build_hotel_deep_links(
+            hotel_name="Model Grand Inn",
+            city="Ballari",
+            start_date="2026-12-20",
+            end_date="2026-12-22",
+            guests=2,
+            hotel_dict={
+                "name": "Model Grand Inn",
+                "google_entity_url": "https://www.google.com/travel/hotels/entity/ChkTestEntity",
+                "live_ota_links": {
+                    "makemytrip": "https://www.makemytrip.com/hotels/hotel-listing/?city=CTBELL&checkin=12202026&checkout=12222026",
+                    "agoda": "https://www.agoda.com/partners/partnersearch.aspx?CkInDay=20&CkInMonth=12&CkInYear=2026",
+                },
+            },
+        )
+        provs = [p["provider"] for p in links["providers"]]
+        self.assertEqual(provs, ["Google Hotels", "MakeMyTrip", "Agoda"])
+        self.assertIsNone(links["booking_com"])
+        self.assertIn("/entity/ChkTestEntity", links["google_hotels"])
+        self.assertIn("dates=2026-12-20,2026-12-22", links["google_hotels"])
+
+        # 2. Hubli -> Ballari prefills RedBus, ConfirmTkt (UBL->BAY), RailYatri, and Cabs
+        bl = build_booking_links({
+            "source": "Hubli",
+            "destination": "Ballari",
+            "transport": "bus",
+            "start_date": "2026-12-20",
+            "end_date": "2026-12-22",
+            "num_travelers": 2,
+        })
+        rb = next(b for b in bl["buses"] if b["provider"] == "RedBus")
+        self.assertIn("hubballi-to-ballari", rb["url"])
+        self.assertIn("fromCityName=Hubballi", rb["url"])
+        self.assertIn("toCityName=Ballari", rb["url"])
+        self.assertIn("20-12-2026", rb["url"])
+
+        ct = next(t for t in bl["trains"] if t["provider"] == "ConfirmTkt")
+        ry = next(t for t in bl["trains"] if t["provider"] == "RailYatri")
+        self.assertIn("/from/UBL/to/BAY/20-12-2026", ct["url"])
+        self.assertIn("/UBL-to-BAY", ry["url"])
+
+        ola = next(c for c in bl["cabs"] if c["provider"] == "Ola Outstation")
+        self.assertIn("lat=", ola["url"])
+        self.assertIn("drop_lat=", ola["url"])
+        self.assertIn("Ballari", ola["url"])
+
 
 if __name__ == "__main__":
     unittest.main()

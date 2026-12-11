@@ -137,12 +137,37 @@ class StayManagerUnitTestCase(unittest.TestCase):
         self.assertIsInstance(trips_data.get("trips"), list)
 
     def test_dedicated_stay_manager_view(self):
-        """Verify GET /stay-manager renders 200 with full executive template."""
+        """Verify GET /stay-manager renders 200 with project font styling and empty default input."""
         res = self.client.get("/stay-manager")
         self.assertEqual(res.status_code, 200)
         html = res.get_data(as_text=True)
         self.assertIn("Stay Manager", html)
         self.assertIn("smWorkLocation", html)
+        self.assertIn("Plus Jakarta Sans", html)
+        self.assertNotIn('value="Manyata Tech Park, Bengaluru"', html)
+
+    def test_non_metropolitan_city_excludes_metro_option(self):
+        """Verify non-metro cities do not receive a Metro commute option, while metro cities do."""
+        pkg_non_metro = build_work_stay_package("Infosys Mysore Campus", tier="smart_corporate", num_days=2)
+        self.assertFalse(pkg_non_metro["work_hub"]["has_metro"])
+        self.assertIsNone(pkg_non_metro["work_hub"]["nearest_metro"])
+        self.assertFalse(pkg_non_metro["commute"]["has_metro"])
+        self.assertNotIn("metro", pkg_non_metro["commute"]["modes"])
+        self.assertIn("cab", pkg_non_metro["commute"]["modes"])
+        self.assertIn("auto", pkg_non_metro["commute"]["modes"])
+        self.assertIn("walking", pkg_non_metro["commute"]["modes"])
+
+        pkg_metro = build_work_stay_package("Manyata Tech Park, Bengaluru", tier="smart_corporate", num_days=2)
+        self.assertTrue(pkg_metro["work_hub"]["has_metro"])
+        self.assertTrue(pkg_metro["commute"]["has_metro"])
+        self.assertIn("metro", pkg_metro["commute"]["modes"])
+
+    def test_empty_work_location_rejected_instead_of_defaulting(self):
+        """Verify /api/stay-manager/search requires user-provided location."""
+        res = self.client.post("/api/stay-manager/search", json={"work_location": ""})
+        self.assertEqual(res.status_code, 400)
+        data = res.get_json()
+        self.assertFalse(data.get("success"))
 
     def test_tier_filtering_ranks_matching_stays_first(self):
         """Verify selecting budget_professional puts budget options at the top."""

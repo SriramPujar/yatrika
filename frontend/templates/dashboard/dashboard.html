@@ -1908,17 +1908,19 @@
                 </div>
 
                 <div class="d-flex gap-1 flex-wrap">
-                  ${(stay.booking_links && stay.booking_links.booking_com) ? `
-                  <button type="button" class="btn btn-sm btn-primary extra-small px-2 fw-semibold" style="background: #003580; border-color: #003580;" title="Book directly on Booking.com" onclick="event.stopPropagation(); bookDashboardStay(${idx}, 'Booking.com');">
-                    <i class="bi bi-building me-1"></i>Booking.com
-                  </button>` : ''}
-                  <button type="button" class="btn btn-sm btn-outline-primary extra-small px-2 fw-semibold" title="Compare live rates on Google Hotels" onclick="event.stopPropagation(); bookDashboardStay(${idx}, 'Google Hotels');">
-                    <i class="bi bi-google me-1"></i>Google Hotels
-                  </button>
-                  ${(stay.booking_links && stay.booking_links.makemytrip) ? `
-                  <button type="button" class="btn btn-sm btn-outline-secondary extra-small px-2 fw-semibold" title="Book on MakeMyTrip" onclick="event.stopPropagation(); bookDashboardStay(${idx}, 'MakeMyTrip');">
-                    <i class="bi bi-box-arrow-up-right me-1"></i>MakeMyTrip
-                  </button>` : ''}
+                  ${(() => {
+                    const provs = (stay.booking_links && Array.isArray(stay.booking_links.providers) && stay.booking_links.providers.length)
+                      ? stay.booking_links.providers
+                      : [{ provider: 'Google Hotels', icon: 'bi-google' }];
+                    return provs.map(p => {
+                      const pEsc = String(p.provider || '').replace(/'/g, "\\'");
+                      const cls = p.provider === 'Booking.com'
+                        ? 'btn-primary text-white'
+                        : (p.provider === 'Google Hotels' ? 'btn-outline-primary' : 'btn-outline-secondary');
+                      const extraStyle = p.provider === 'Booking.com' ? 'style="background: #003580; border-color: #003580;"' : '';
+                      return `<button type="button" class="btn btn-sm ${cls} extra-small px-2 fw-semibold" ${extraStyle} title="${p.label || ('Book on ' + p.provider)}" onclick="event.stopPropagation(); bookDashboardStay(${idx}, '${pEsc}');"><i class="bi ${p.icon || 'bi-box-arrow-up-right'} me-1"></i>${p.provider}</button>`;
+                    }).join('');
+                  })()}
                   <button type="button" class="btn btn-sm ${isSelected ? 'btn-turquoise' : 'btn-outline-secondary'} extra-small fw-bold px-2" onclick="event.stopPropagation(); selectStay(${idx});">
                     ${isSelected ? 'Active' : 'Select'}
                   </button>
@@ -2065,14 +2067,22 @@
     const query = buildSearchQuery(hotelName, cleanCity);
     const { sIso, eIso } = getDashboardStayDates();
     const bl = stay.booking_links || {};
+    const matchedProv = Array.isArray(bl.providers)
+      ? bl.providers.find(p => String(p.provider || '').toLowerCase() === String(provider || '').toLowerCase())
+      : null;
 
     let targetUrl = '';
-    if (provider === 'Booking.com' && bl.booking_com) {
+    if (matchedProv && matchedProv.url) {
+      targetUrl = matchedProv.url;
+    } else if (provider === 'Booking.com' && bl.booking_com) {
       targetUrl = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(query)}&checkin=${sIso}&checkout=${eIso}&group_adults=1&no_rooms=1`;
     } else if (provider === 'MakeMyTrip' && bl.makemytrip) {
       targetUrl = bl.makemytrip;
+    } else if (bl.google_hotels && provider === 'Google Hotels') {
+      targetUrl = bl.google_hotels;
     } else {
-      targetUrl = `https://www.google.com/travel/search?q=${encodeURIComponent(query + (hotelName ? '' : ' hotels'))}&dates=${sIso},${eIso}`;
+      const ghQ = stay.google_hotels_query || (query + (hotelName ? '' : ' hotels'));
+      targetUrl = `https://www.google.com/travel/search?q=${encodeURIComponent(ghQ)}&dates=${sIso},${eIso}&curr=INR&gl=in`;
     }
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   }

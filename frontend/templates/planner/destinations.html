@@ -83,6 +83,12 @@
 .plan-compare-card.card-studio:hover {
   border-color: #FF6B5A;
 }
+.plan-compare-card.card-stay-manager {
+  border-top: 4px solid #0284c7;
+}
+.plan-compare-card.card-stay-manager:hover {
+  border-color: #0284c7;
+}
 .plan-compare-badge {
   font-size: 0.74rem;
   font-weight: 700;
@@ -303,16 +309,16 @@
 <section class="py-5" style="background: #ffffff;" id="planningModesHub">
   <div class="container py-3">
     <div class="text-center max-w-700 mx-auto mb-5">
-      <span class="badge-tag badge-tag-turquoise mb-2">Two Ways to Plan</span>
+      <span class="badge-tag badge-tag-turquoise mb-2">Three Ways to Plan</span>
       <h2 class="text-navy fw-extrabold mb-2">How Would You Like to Plan Your Journey?</h2>
       <p class="text-muted small">
-        Whether you want an instant 30-second schedule synthesized by AI or total hands-on control over your stays, trains, and sights, Yatrika adapts to you.
+        Whether you want an instant 30-second schedule synthesized by AI, hands-on control over your stays and trains, or workplace-anchored business travel, Yatrika adapts to you.
       </p>
     </div>
 
     <div class="row g-4 justify-content-center">
       <!-- Mode 1: Express Auto-Pilot -->
-      <div class="col-lg-5 col-md-6">
+      <div class="col-lg-4 col-md-6">
         <div class="plan-compare-card card-express">
           <div>
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -355,7 +361,7 @@
       </div>
 
       <!-- Mode 2: Custom Studio -->
-      <div class="col-lg-5 col-md-6">
+      <div class="col-lg-4 col-md-6">
         <div class="plan-compare-card card-studio">
           <div>
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -392,6 +398,49 @@
           <div class="pt-3 border-top">
             <a href="{{ url_for('main.launchpad') }}?mode=studio" class="btn btn-outline-navy w-100 py-3 fw-bold d-inline-flex align-items-center justify-content-center" style="border-color: #FF6B5A; color: #FF6B5A;">
               <i class="bi bi-sliders2 me-2"></i> Open Custom Studio →
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mode 3: Stay Manager -->
+      <div class="col-lg-4 col-md-6">
+        <div class="plan-compare-card card-stay-manager">
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div class="feature-icon-box m-0" style="background: rgba(2, 132, 199, 0.12); color: #0284c7;">
+                <i class="bi bi-briefcase-fill"></i>
+              </div>
+              <span class="plan-compare-badge" style="background: rgba(2, 132, 199, 0.12); color: #0369a1;">💼 WORK &amp; BUSINESS STAYS</span>
+            </div>
+            <h3 class="fw-extrabold text-navy fs-4 mb-1">💼 Stay Manager</h3>
+            <p class="text-muted small mb-4">
+              Best for corporate travel, tech park visits, and on-site sprints anchored directly to your workplace location.
+            </p>
+
+            <ul class="list-unstyled plan-compare-feature-list mb-4">
+              <li>
+                <i class="bi bi-check-circle-fill fs-6" style="color: #0284c7;"></i>
+                <span><strong>Workplace-Anchored Stays</strong> — Curated, safety-verified stays within minimal commute radius (≤ 2.5 km) of tech parks.</span>
+              </li>
+              <li>
+                <i class="bi bi-check-circle-fill fs-6" style="color: #0284c7;"></i>
+                <span><strong>Multi-Criteria Stay Scoring</strong> — Compare Budget Smart, Smart Corporate, and Executive Luxury options.</span>
+              </li>
+              <li>
+                <i class="bi bi-check-circle-fill fs-6" style="color: #0284c7;"></i>
+                <span><strong>Peak Traffic Commute Buffers</strong> — Multimodal cab, auto, and metro routing tailored for office hours.</span>
+              </li>
+              <li>
+                <i class="bi bi-check-circle-fill fs-6" style="color: #0284c7;"></i>
+                <span><strong>Productivity Day Timeline</strong> — Structured daily schedule balancing office blocks, meals, and unwind time.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="pt-3 border-top">
+            <a href="{{ url_for('main.stay_manager_view') }}" class="btn btn-outline-navy w-100 py-3 fw-bold d-inline-flex align-items-center justify-content-center" style="border-color: #0284c7; color: #0284c7;">
+              <i class="bi bi-briefcase me-2"></i> Open Stay Manager →
             </a>
           </div>
         </div>
@@ -462,18 +511,76 @@ function quickGo(dest, source = 'Bengaluru') {
 window.quickGo = quickGo;
 window.openPlanModal = quickGo;
 
-function handleSearchSubmit(e) {
+async function handleSearchSubmit(e) {
   if (e) e.preventDefault();
   const inp = document.getElementById('destSearchInput');
+  const dropdown = document.getElementById('destAcDropdown');
+  const wrapper = document.querySelector('.ripple-spotlight-wrapper');
   const val = inp ? inp.value.trim() : '';
   if (!val) {
     if (inp) inp.focus();
     return;
   }
-  quickGo(val);
+
+  // Verify the destination is within India (curated Indian list or Nominatim countrycodes=in)
+  const qLow = val.toLowerCase();
+  const localCatalog = [
+    ...(window.KARNATAKA_INDIA_DESTINATIONS_50 || []),
+    ...(window.INDIAN_DESTINATIONS_50 || [])
+  ];
+  const localHit = localCatalog.find(item => {
+    const title = String(item.title || '').toLowerCase();
+    const sk = String(item.searchKey || '').toLowerCase();
+    return title === qLow || sk === qLow || title.includes(qLow) || (sk && qLow.includes(sk));
+  });
+  if (localHit) {
+    quickGo(localHit.searchKey || val);
+    return;
+  }
+
+  try {
+    const res = await fetch(`/planner/api/geocode?q=${encodeURIComponent(val)}&limit=3`);
+    const data = res.ok ? await res.json() : [];
+    const indianHit = (data || []).find(r => {
+      const cc = String(r?.address?.country_code || '').toLowerCase();
+      const dn = String(r?.display_name || '').toLowerCase();
+      return cc === 'in' || dn.includes('india');
+    });
+    if (indianHit) {
+      const city = indianHit.display_name.split(',')[0].trim();
+      quickGo(city || val);
+      return;
+    }
+  } catch (err) {
+    // Allow fallback only if offline
+  }
+
+  if (dropdown) {
+    dropdown.innerHTML = `<div class="dest-ac-loading text-danger"><i class="bi bi-geo-alt me-1"></i>Only destinations in India are supported — try Coorg, Goa, Jaipur, Puri, or Manali.</div>`;
+    dropdown.classList.remove('d-none');
+    if (wrapper) wrapper.classList.add('ac-open');
+  }
 }
 
 document.addEventListener('DOMContentLoaded', function () {
+  // Make top navbar transparent over the full-bleed hero image and solid on scroll
+  const navbar = document.querySelector('.navbar-custom');
+  const hero = document.getElementById('rippleHero');
+  const navCollapse = document.getElementById('mainNav');
+  if (navbar && hero) {
+    const syncNavbarTransparency = () => {
+      const menuOpen = navCollapse && navCollapse.classList.contains('show');
+      const pastHero = window.scrollY > Math.max(80, hero.offsetHeight - 100);
+      navbar.classList.toggle('navbar-transparent', !pastHero && !menuOpen);
+    };
+    syncNavbarTransparency();
+    window.addEventListener('scroll', syncNavbarTransparency, { passive: true });
+    if (navCollapse) {
+      navCollapse.addEventListener('show.bs.collapse', () => navbar.classList.remove('navbar-transparent'));
+      navCollapse.addEventListener('hidden.bs.collapse', syncNavbarTransparency);
+    }
+  }
+
   const mount = document.getElementById('rippleHeroMount');
   const destinations = window.KARNATAKA_INDIA_DESTINATIONS_50 || [];
   if (!mount || !window.createRippleTransition || destinations.length === 0) return;
@@ -481,61 +588,108 @@ document.addEventListener('DOMContentLoaded', function () {
   rippleEngine = window.createRippleTransition(mount, {
     items: destinations,
     autoPlay: true,
-    autoPlayInterval: 3200,
-    autoPlayOrigin: 'random',
-    duration: 1.4,
-    pinch: true
+    autoPlayInterval: 4000,
+    duration: 0.9
   });
 
-  // Autocomplete Dropdown Logic
+  // Autocomplete Dropdown Logic (India-only, prevents overlap with trending chips)
   const searchInput = document.getElementById('destSearchInput');
   const dropdown = document.getElementById('destAcDropdown');
+  const spotlightWrapper = document.querySelector('.ripple-spotlight-wrapper');
   let acTimer = null;
+
+  function showDropdown() {
+    if (dropdown) dropdown.classList.remove('d-none');
+    if (spotlightWrapper) spotlightWrapper.classList.add('ac-open');
+  }
+
+  function hideDropdown() {
+    if (dropdown) dropdown.classList.add('d-none');
+    if (spotlightWrapper) spotlightWrapper.classList.remove('ac-open');
+  }
 
   if (searchInput && dropdown) {
     searchInput.addEventListener('input', () => {
       clearTimeout(acTimer);
       const q = searchInput.value.trim();
       if (q.length < 2) {
-        dropdown.classList.add('d-none');
+        hideDropdown();
         return;
       }
       acTimer = setTimeout(async () => {
-        const microLoader = window.PlanetRunner?.renderMicro ? window.PlanetRunner.renderMicro('Scouting destinations…') : '<span class="spinner-border spinner-border-sm me-2 text-turquoise"></span>Searching destinations…';
+        const microLoader = window.PlanetRunner?.renderMicro ? window.PlanetRunner.renderMicro('Scouting Indian destinations…') : '<span class="spinner-border spinner-border-sm me-2 text-turquoise"></span>Searching Indian destinations…';
         dropdown.innerHTML = `<div class="dest-ac-loading">${microLoader}</div>`;
-        dropdown.classList.remove('d-none');
+        showDropdown();
         try {
+          const qLow = q.toLowerCase();
+          const localMatches = (window.KARNATAKA_INDIA_DESTINATIONS_50 || [])
+            .filter(d => String(d.title || '').toLowerCase().includes(qLow) || String(d.searchKey || '').toLowerCase().includes(qLow))
+            .slice(0, 3)
+            .map(d => ({
+              city: d.searchKey || d.title.split('(')[0].trim(),
+              sub: `${d.state || 'India'}, India`
+            }));
+
           const res = await fetch(`/planner/api/geocode?q=${encodeURIComponent(q)}&limit=6`);
-          const data = res.ok ? await res.json() : [];
-          if (!data.length) {
-            dropdown.innerHTML = `<div class="dest-ac-loading text-muted">Press Enter to plan trip to "${q}"</div>`;
+          const rawData = res.ok ? await res.json() : [];
+          const indiaData = (rawData || []).filter(r => {
+            const cc = String(r?.address?.country_code || '').toLowerCase();
+            const dn = String(r?.display_name || '').toLowerCase();
+            return cc === 'in' || dn.includes('india');
+          });
+
+          const merged = [];
+          const seen = new Set();
+          localMatches.forEach(m => {
+            const k = m.city.toLowerCase();
+            if (!seen.has(k)) {
+              seen.add(k);
+              merged.push(m);
+            }
+          });
+          indiaData.forEach(r => {
+            const parts = String(r.display_name || '').split(',');
+            const city = parts[0].trim();
+            const sub = parts.slice(1, 3).join(',').trim() || 'India';
+            const k = `${city.toLowerCase()}|${sub.toLowerCase()}`;
+            if (city && !seen.has(city.toLowerCase()) && !seen.has(k)) {
+              seen.add(k);
+              merged.push({ city, sub });
+            }
+          });
+
+          if (!merged.length) {
+            dropdown.innerHTML = `<div class="dest-ac-loading text-muted"><i class="bi bi-info-circle me-1 text-turquoise"></i>No Indian destinations found for "${q.replace(/</g, '&lt;')}" — try Coorg, Goa, Jaipur, or Puri.</div>`;
             return;
           }
-          dropdown.innerHTML = data.map(r => {
-            const parts = r.display_name.split(',');
-            const city = parts[0].trim();
-            const sub = parts.slice(1, 3).join(',').trim();
+          dropdown.innerHTML = merged.slice(0, 6).map(m => {
+            const safeCity = m.city.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const safeSub = m.sub.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const jsCity = m.city.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             return `
-              <div class="dest-ac-item" onclick="quickGo('${city.replace(/'/g, "\\'")}')">
+              <div class="dest-ac-item" onclick="quickGo('${jsCity}')">
                 <i class="bi bi-geo-alt-fill dest-ac-pin"></i>
                 <div>
-                  <div class="dest-ac-name">${city}</div>
-                  <div class="dest-ac-sub">${sub}</div>
+                  <div class="dest-ac-name">${safeCity}</div>
+                  <div class="dest-ac-sub">${safeSub}</div>
                 </div>
               </div>
             `;
           }).join('');
         } catch (err) {
-          dropdown.classList.add('d-none');
+          hideDropdown();
         }
       }, 240);
     });
 
-    // Close autocomplete on click outside
+    // Close autocomplete on click outside or Escape
     document.addEventListener('click', (e) => {
       if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
-        dropdown.classList.add('d-none');
+        hideDropdown();
       }
+    });
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') hideDropdown();
     });
   }
 });

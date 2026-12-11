@@ -118,117 +118,58 @@ class AccommodationsSafetyModel:
                             chosen = max(within_budget, key=lambda h: (float(h.get("safety_score", 9.0)), float(h.get("star_rating", 4.0))))
                     return self._enrich_stay_with_ml(chosen)
 
-        # Check specialized curated stays only when within budget tolerance
+        # Check specialized curated stays only when within budget tolerance (word-boundary match)
+        import re
         for k, stay in DEFAULT_STAYS.items():
-            if k in dest_key and float(stay.get("price_per_night", 0) or 0) <= target_max * 1.25:
+            if re.search(rf"\b{re.escape(k)}\b", dest_key) and float(stay.get("price_per_night", 0) or 0) <= target_max * 1.25:
                 return self._enrich_stay_with_ml(stay)
 
-        # Query 150,000 accommodations dataset with strict commercial hotel filters
-        csv_path = BASE_DIR / "FACULTY_EVALUATION_DATASETS" / "2_All_India_Hotels_and_Accommodations_150000.csv"
-        if csv_path.exists():
-            try:
-                import csv
-                candidates = []
-                affordable = []
-                relaxed_affordable = []
-                UNVERIFIED_TERMS = [
-                    "apartment", "apartments", "flat", "flats", "homestay", "home stay",
-                    "farm house", "farmhouse", "dorm", "dormitory", "pg", "paying guest",
-                    "sweet dream", "tent", "camp", "room only", "ashram", "dharamshala",
-                    "oyo ", "oyo", "o.l.v", "olv", "rest inn", "sk regency", "planters court",
-                    "lodge", "residency", "boarding", "guest house", "yatri niwas"
-                ]
-                min_stars = 3.0 if target_max <= 2500 else 4.0
-                min_safety = 8.0 if target_max <= 2500 else 9.0
-                with open(csv_path, "r", encoding="utf-8") as f:
-                    r = csv.DictReader(f)
-                    for row in r:
-                        city = row.get("city", "").lower().strip()
-                        prop = row.get("property_name", "").strip()
-                        prop_lower = prop.lower()
+        # Query unified live Google Hotels + strict city-matched CSV (no cross-city leaks or duplicates)
+        from backend.services.booking.verified_hotels import discover_verified_hotels_for_city
+        min_stars = 3.0 if target_max <= 2500 else 3.8
+        min_safety = 8.0 if target_max <= 2500 else 8.8
+        discovered = discover_verified_hotels_for_city(
+            destination,
+            limit=20,
+            min_rating=min_stars,
+            min_safety=min_safety,
+        )
+        if not discovered:
+            discovered = discover_verified_hotels_for_city(
+                destination,
+                limit=12,
+                min_rating=2.5,
+                min_safety=7.5,
+            )
 
-                        # Strict city match
-                        clean_c = city.split(",")[0].strip()
-                        if dest_key != clean_c and f"{dest_key} " not in clean_c and f"{dest_key}," not in clean_c:
-                            continue
+        if discovered:
+            for item in discovered:
+                item.setdefault("latitude", dest_lat)
+                item.setdefault("longitude", dest_lon)
+            affordable = [h for h in discovered if float(h.get("price_per_night", 0) or 0) <= target_max * 1.15]
+            if affordable:
+                if style_low == "budget":
+                    chosen = min(affordable, key=lambda x: (float(x["price_per_night"]), -float(x["safety_score"])))
+                else:
+                    chosen = max(affordable, key=lambda x: (float(x["safety_score"]), float(x["star_rating"]), -abs(float(x["price_per_night"]) - target_max * 0.85)))
+                return self._enrich_stay_with_ml(chosen)
+            cheapest = min(discovered, key=lambda x: (float(x["price_per_night"]), -float(x["safety_score"])))
+            return self._enrich_stay_with_ml(cheapest)
 
-                        # Exclude unverified or non-commercial lodging
-                        if any(term in prop_lower for term in UNVERIFIED_TERMS):
-                            continue
-
-                        try:
-                            stars = float(row.get("star_rating", 4.0) or 4.0)
-                            price = float(row.get("price_per_night_inr", 2500) or 2500)
-                            safety = float(row.get("safety_score", 9.0) or 9.0)
-                        except Exception:
-                            continue
-
-                        lv = str(row.get("last_verified", "")).strip() or "2026-01-15"
-                        item = {
-                            "name": prop.title(),
-                            "type": row.get("tier", "Hotel").title(),
-                            "price_per_night": price,
-                            "star_rating": stars,
-                            "safety_score": safety,
-                            "address": row.get("address", f"{destination.title()}, India"),
-                            "latitude": dest_lat,
-                            "longitude": dest_lon,
-                            "amenities": ["Free High-Speed WiFi", "Hot Water", "Complimentary Breakfast", "24/7 Front Desk"],
-                            "badge": "Verified Commercial Stay",
-                            "last_verified": lv
-                        }
-                        if stars >= min_stars and safety >= min_safety:
-                            candidates.append(item)
-                            if price <= target_max * 1.15:
-                                affordable.append(item)
-                        elif stars >= 3.0 and safety >= 8.0 and price <= target_max * 1.05:
-                            relaxed_affordable.append(item)
-                        if len(affordable) >= 20:
-                            break
-
-                if affordable:
-                    if style_low == "budget":
-                        affordable.sort(key=lambda x: (x["price_per_night"], -x["safety_score"]))
-                    else:
-                        affordable.sort(key=lambda x: (x["safety_score"], x["star_rating"], -abs(x["price_per_night"] - target_max * 0.85)), reverse=True)
-                    return self._enrich_stay_with_ml(affordable[0])
-                if relaxed_affordable:
-                    relaxed_affordable.sort(key=lambda x: (x["safety_score"], x["star_rating"]), reverse=True)
-                    return self._enrich_stay_with_ml(relaxed_affordable[0])
-                if candidates:
-                    # Pick cheapest available hotel instead of blowing budget on 5-star suites
-                    candidates.sort(key=lambda x: (x["price_per_night"], -x["safety_score"]))
-                    return self._enrich_stay_with_ml(candidates[0])
-            except Exception as e:
-                print(f"[Agent 4] Dataset search error: {e}")
-
-        # Cheapest verified catalog fallback if CSV had no affordable match
-        if catalog:
-            all_cat = (catalog.get("budget_hotels") or []) + (catalog.get("mid_range_hotels") or [])
-            if catalog.get("base_camp"):
-                all_cat.append(catalog["base_camp"])
-            if all_cat:
-                cheapest = dict(min(all_cat, key=lambda h: float(h.get("price_per_night", 99999) or 99999)))
-                cheapest.setdefault("type", "Hotel")
-                cheapest.setdefault("star_rating", cheapest.get("rating", 4.2))
-                cheapest.setdefault("safety_score", 9.0)
-                cheapest.setdefault("latitude", dest_lat)
-                cheapest.setdefault("longitude", dest_lon)
-                return self._enrich_stay_with_ml(cheapest)
-
-        # Fallback authentic stay scaled cleanly to max_price
+        # Clean city-level directory fallback (never invents fake property names that fail with 'No hotels found')
         fallback_price = min(3500, max(950, round(target_max * 0.85)))
         fallback = {
-            "name": f"{destination.title()} Heritage Valley Resort",
-            "type": "Eco Heritage Resort",
+            "name": f"Stays in {destination.title()}",
+            "type": "City Stay Directory",
             "price_per_night": fallback_price,
-            "star_rating": 4.7,
-            "safety_score": 9.5,
-            "address": f"Main Valley Road, {destination.title()}, India",
+            "star_rating": 4.4,
+            "safety_score": 9.2,
+            "address": f"{destination.title()}, India",
             "latitude": dest_lat,
             "longitude": dest_lon,
-            "amenities": ["Mountain View Balcony", "Fresh Regional Meals", "Free WiFi", "Campfire"],
-            "badge": "Base Camp Stay",
+            "amenities": ["Verified Local Properties", "Live Availability", "Free WiFi"],
+            "badge": "Live City Search",
+            "google_hotels_query": f"{destination.title()} hotels",
             "last_verified": "2026-01-15"
         }
         return self._enrich_stay_with_ml(fallback)
@@ -300,151 +241,52 @@ class AccommodationsSafetyModel:
                 "recommended_area": base_camp_stay.get("address", f"Central & Scenic Area of {dest_title}")
             }
 
-        # Destination curated pools
-        budget_list = [base_camp_stay]
+        # Destination curated & live-discovered deduplicated pools
+        from backend.services.booking.verified_hotels import (
+            discover_verified_hotels_for_city,
+            canonical_hotel_name_key,
+        )
+
+        budget_list = []
         mid_list = []
         lux_list = []
+        seen_names = set()
+        if base_camp_stay and base_camp_stay.get("name"):
+            base_key = canonical_hotel_name_key(base_camp_stay["name"], destination)
+            if base_key:
+                seen_names.add(base_key)
 
-        # Try querying 150k dataset with strict commercial filters
-        csv_path = BASE_DIR / "FACULTY_EVALUATION_DATASETS" / "2_All_India_Hotels_and_Accommodations_150000.csv"
-        if csv_path.exists():
-            try:
-                import csv
-                UNVERIFIED_TERMS = [
-                    "apartment", "apartments", "flat", "flats", "homestay", "home stay",
-                    "farm house", "farmhouse", "dorm", "dormitory", "pg", "paying guest",
-                    "sweet dream", "tent", "camp", "room only", "ashram", "dharamshala",
-                    "oyo ", "oyo", "o.l.v", "olv", "rest inn", "sk regency", "planters court",
-                    "lodge", "residency", "boarding", "guest house", "yatri niwas"
-                ]
-                with open(csv_path, "r", encoding="utf-8") as f:
-                    r = csv.DictReader(f)
-                    for row in r:
-                        c = row.get("city", "").lower().strip()
-                        p = row.get("property_name", "").strip()
-                        p_lower = p.lower()
+        real_hotels = discover_verified_hotels_for_city(
+            destination,
+            limit=20,
+            min_rating=3.0,
+            min_safety=8.0,
+        )
+        for h in real_hotels:
+            dedup_key = canonical_hotel_name_key(h.get("name", ""), destination)
+            if not dedup_key or dedup_key in seen_names:
+                continue
+            seen_names.add(dedup_key)
+            h.setdefault("latitude", dest_lat)
+            h.setdefault("longitude", dest_lon)
+            price = int(float(h.get("price_per_night") or 2400))
+            if price < 2500 and len(budget_list) < 6:
+                budget_list.append(h)
+            elif 2500 <= price < 5000 and len(mid_list) < 6:
+                mid_list.append(h)
+            elif price >= 5000 and len(lux_list) < 6:
+                lux_list.append(h)
 
-                        # Strict city match (never match distant suburbs or cities via property name)
-                        clean_c = c.split(",")[0].strip()
-                        if dest_lower != clean_c and f"{dest_lower} " not in clean_c and f"{dest_lower}," not in clean_c:
-                            continue
-
-                        # Exclude unverified / obscure non-commercial lodging
-                        if any(term in p_lower for term in UNVERIFIED_TERMS):
-                            continue
-
-                        try:
-                            price = int(float(row.get("price_per_night_inr", 2500) or 2500))
-                            rating = float(row.get("star_rating", 4.0) or 4.0)
-                            safety = float(row.get("safety_score", 9.0) or 9.0)
-                        except Exception:
-                            continue
-
-                        if rating < 4.0 or safety < 9.0:
-                            continue
-
-                        lv = str(row.get("last_verified", "")).strip() or "2026-01-15"
-                        hotel_obj = {
-                            "name": p.title(),
-                            "price_per_night": price,
-                            "rating": rating,
-                            "star_rating": rating,
-                            "safety_score": safety,
-                            "latitude": dest_lat,
-                            "longitude": dest_lon,
-                            "distance_from_center": f"{1.5 + len(mid_list)*1.2:.1f} km from center",
-                            "address": row.get("address", f"{dest_title}, India"),
-                            "amenities": ["Free WiFi", "AC", "Daily Housekeeping", "Hot Water"],
-                            "badge": row.get("tier", "Verified Commercial Hotel"),
-                            "last_verified": lv
-                        }
-
-                        if price < 2500 and len(budget_list) < 3 and hotel_obj["name"] != base_camp_stay["name"]:
-                            budget_list.append(hotel_obj)
-                        elif 2500 <= price < 5000 and len(mid_list) < 3:
-                            mid_list.append(hotel_obj)
-                        elif price >= 5000 and len(lux_list) < 3:
-                            lux_list.append(hotel_obj)
-
-                        if len(budget_list) >= 3 and len(mid_list) >= 3 and len(lux_list) >= 3:
-                            break
-            except Exception as e:
-                print(f"[Agent 4] Tiered hotel fetch error: {e}")
-
-        # Fallbacks for tiers if dataset was sparse
-        if len(budget_list) < 2:
-            budget_list.append({
-                "name": f"{dest_title} Backpacker Eco Dorm & Rooms",
-                "price_per_night": 1450,
-                "rating": 4.5,
-                "star_rating": 4.5,
-                "safety_score": 9.2,
-                "latitude": dest_lat,
-                "longitude": dest_lon,
-                "distance_from_center": "1.2 km from Town Center",
-                "address": f"Near Main Bus Stand, {dest_title}",
-                "amenities": ["Free High-Speed WiFi", "Community Lounge", "Hot Water", "CCTV Security"],
-                "badge": "Budget Friendly"
-            })
-        if len(mid_list) < 2:
-            mid_list.append({
-                "name": f"{dest_title} Valley View Nature Retreat",
-                "price_per_night": 3200,
-                "rating": 4.7,
-                "star_rating": 4.7,
-                "safety_score": 9.5,
-                "latitude": dest_lat,
-                "longitude": dest_lon,
-                "distance_from_center": "3.5 km from Town Center",
-                "address": f"Plantation Bypass Road, {dest_title}",
-                "amenities": ["Mountain Balcony", "Swimming Pool", "Regional Buffet", "Campfire"],
-                "badge": "Top Value"
-            })
-            mid_list.append({
-                "name": f"Woodstock Green Resorts {dest_title}",
-                "price_per_night": 3800,
-                "rating": 4.6,
-                "star_rating": 4.6,
-                "safety_score": 9.4,
-                "latitude": dest_lat,
-                "longitude": dest_lon,
-                "distance_from_center": "4.2 km from Center",
-                "address": f"Scenic Ridge, {dest_title}",
-                "amenities": ["Coffee Estate Trail", "Multi-cuisine Dining", "Kids Play Area", "24/7 Power Backup"],
-                "badge": "Recommended"
-            })
-        if len(lux_list) < 2:
-            lux_list.append({
-                "name": f"Taj Gateway & Heritage Bungalows {dest_title}",
-                "price_per_night": 7200,
-                "rating": 4.9,
-                "star_rating": 4.9,
-                "safety_score": 9.8,
-                "latitude": dest_lat,
-                "longitude": dest_lon,
-                "distance_from_center": "5.0 km from Center",
-                "address": f"Private Estate Hills, {dest_title}",
-                "amenities": ["Ayurvedic Wellness Spa", "Infinity Pool", "Private Butler", "Fine Dining"],
-                "badge": "Luxury Heritage"
-            })
-            lux_list.append({
-                "name": f"The Serai Luxury Resort & Spa {dest_title}",
-                "price_per_night": 8900,
-                "rating": 4.9,
-                "star_rating": 4.9,
-                "safety_score": 9.9,
-                "distance_from_center": "6.5 km from Center",
-                "address": f"Mugthihalli Estate, {dest_title}",
-                "amenities": ["Private Jacuzzi Villa", "Coffee Bean Scrub Spa", "Helipad Access", "Lounge Bar"],
-                "badge": "Ultra Luxury"
-            })
+        # Ensure selected base_camp appears cleanly if no separate properties exist in tiny towns
+        if not budget_list and not mid_list and not lux_list and isinstance(base_camp_stay, dict):
+            mid_list.append(base_camp_stay)
 
         return {
             "base_camp": base_camp_stay,
             "budget_hotels": budget_list,
             "mid_range_hotels": mid_list,
             "luxury_hotels": lux_list,
-            "recommended_area": base_camp_stay.get("address", f"Central & Scenic Area of {dest_title}"),
-            "booking_advice": "Book verified homestays and resorts 1-2 weeks in advance for weekends and holidays."
+            "recommended_area": base_camp_stay.get("address", f"Central Area of {dest_title}"),
+            "booking_advice": "All listed stays are verified for live availability and deduplicated by city."
         }
 

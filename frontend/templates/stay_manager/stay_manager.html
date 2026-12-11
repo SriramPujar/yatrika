@@ -2,25 +2,41 @@
 
 {% block title %}Stay Manager — Executive Work & Business Travel | Yatrika{% endblock %}
 
-{% block extra_head %}
+{% block extra_css %}
 <style>
   :root {
-    --sm-navy: #0f172a;
-    --sm-blue: #0284c7;
-    --sm-teal: #0d9488;
-    --sm-light-bg: #f8fafc;
-    --sm-card-border: rgba(148, 163, 184, 0.25);
+    --sm-navy: var(--c-navy, #0B1F33);
+    --sm-navy-light: var(--c-navy-light, #132B45);
+    --sm-teal: var(--c-turquoise, #00A896);
+    --sm-teal-hover: var(--c-turquoise-hover, #008F80);
+    --sm-coral: var(--c-coral, #FF6B5A);
+    --sm-light-bg: var(--c-warm-white, #FAFAF7);
+    --sm-card-border: var(--c-border, #E2E8F0);
+  }
+
+  .sm-page,
+  .sm-page h1, .sm-page h2, .sm-page h3, .sm-page h4, .sm-page h5, .sm-page h6,
+  .sm-page input, .sm-page select, .sm-page button, .sm-page .badge, .sm-page .btn {
+    font-family: var(--font-family, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  }
+
+  .sm-page h1, .sm-page h2, .sm-page h3, .sm-page h4, .sm-page h5, .sm-page h6 {
+    letter-spacing: -0.02em;
   }
 
   .sm-hero-card {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #0369a1 100%);
-    border-radius: 24px;
-    padding: 38px 32px;
+    background: linear-gradient(135deg, var(--sm-navy) 0%, var(--sm-navy-light) 58%, var(--sm-teal-hover) 100%);
+    border-radius: var(--radius-lg, 20px);
+    padding: 36px 32px;
     color: #ffffff;
-    box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.3);
+    box-shadow: var(--shadow-lg, 0 12px 36px rgba(11, 31, 51, 0.14));
     position: relative;
     overflow: hidden;
-    margin-bottom: 28px;
+    margin-bottom: 24px;
+  }
+  .sm-hero-card h1 {
+    color: #ffffff;
+    font-weight: 800;
   }
   .sm-hero-card::after {
     content: '';
@@ -29,7 +45,7 @@
     right: -60px;
     width: 240px;
     height: 240px;
-    background: radial-gradient(circle, rgba(13, 148, 136, 0.25) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(0, 168, 150, 0.28) 0%, transparent 70%);
     pointer-events: none;
     border-radius: 50%;
   }
@@ -39,11 +55,11 @@
     align-items: center;
     gap: 8px;
     padding: 6px 14px;
-    background: rgba(14, 165, 233, 0.18);
-    border: 1px solid rgba(14, 165, 233, 0.4);
+    background: rgba(0, 168, 150, 0.18);
+    border: 1px solid rgba(0, 168, 150, 0.45);
     border-radius: 999px;
-    color: #38bdf8;
-    font-size: 0.78rem;
+    color: #5eead4;
+    font-size: 0.76rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -52,34 +68,75 @@
 
   .quick-hub-btn {
     background: #ffffff;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--sm-card-border);
     border-radius: 999px;
-    padding: 6px 16px;
+    padding: 6px 15px;
     font-size: 0.82rem;
     font-weight: 600;
-    color: #334155;
+    color: var(--sm-navy);
     cursor: pointer;
     transition: all 0.2s ease;
   }
   .quick-hub-btn:hover, .quick-hub-btn.active {
-    background: #0284c7;
+    background: var(--sm-teal);
     color: #ffffff;
-    border-color: #0284c7;
+    border-color: var(--sm-teal);
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    box-shadow: 0 4px 12px rgba(0, 168, 150, 0.25);
+  }
+  .quick-hub-btn:hover i, .quick-hub-btn.active i {
+    color: #ffffff !important;
   }
 
   .sm-filter-card {
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 20px;
+    border: 1px solid var(--sm-card-border);
+    border-radius: var(--radius-lg, 20px);
     padding: 24px;
-    box-shadow: 0 10px 25px -5px rgba(0,0,0,0.04);
-    margin-bottom: 28px;
+    box-shadow: var(--shadow-md, 0 6px 20px rgba(11, 31, 51, 0.06));
+    margin-bottom: 24px;
+    position: relative;
+    z-index: 20;
+    overflow: visible;
+  }
+
+  .sm-place-input-box {
+    min-height: 40px;
+    padding: 4px 10px;
+    border-radius: var(--bs-border-radius, 0.375rem);
+    border: 1px solid #dee2e6;
+    box-shadow: none;
+    gap: 8px;
+  }
+  .sm-place-input-box .place-input-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    font-size: 0.88rem;
+  }
+  .sm-place-input-box .place-text-input {
+    font-size: 0.88rem;
+    font-weight: 500;
+  }
+  .sm-place-input-box .place-text-input::placeholder {
+    font-size: 0.85rem;
+  }
+  @media (min-width: 768px) {
+    .sm-filter-card .place-rec-dropdown {
+      min-width: min(460px, 90vw);
+    }
+  }
+
+  .sm-empty-prompt {
+    background: #ffffff;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: var(--radius-lg, 20px);
+    padding: 40px 24px;
+    text-align: center;
   }
 
   .stay-card-option {
-    border: 2px solid #e2e8f0;
+    border: 2px solid var(--sm-card-border);
     border-radius: 18px;
     padding: 20px;
     background: #ffffff;
@@ -92,21 +149,21 @@
     justify-content: space-between;
   }
   .stay-card-option:hover {
-    border-color: #0284c7;
+    border-color: var(--sm-teal);
     transform: translateY(-3px);
-    box-shadow: 0 12px 24px -8px rgba(2, 132, 199, 0.15);
+    box-shadow: 0 12px 24px -8px rgba(0, 168, 150, 0.16);
   }
   .stay-card-option.selected {
-    border-color: #0284c7;
-    background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
-    box-shadow: 0 12px 28px -6px rgba(2, 132, 199, 0.22);
+    border-color: var(--sm-teal);
+    background: linear-gradient(180deg, rgba(0, 168, 150, 0.05) 0%, #ffffff 100%);
+    box-shadow: 0 12px 28px -6px rgba(0, 168, 150, 0.22);
   }
   .stay-card-option.selected::before {
     content: 'SELECTED BASE';
     position: absolute;
     top: -11px;
     right: 18px;
-    background: #0284c7;
+    background: var(--sm-teal);
     color: #ffffff;
     font-size: 0.68rem;
     font-weight: 800;
@@ -117,14 +174,14 @@
 
   .commute-mode-tile {
     background: #ffffff;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--sm-card-border);
     border-radius: 14px;
     padding: 14px;
     height: 100%;
     transition: all 0.2s ease;
   }
   .commute-mode-tile:hover {
-    border-color: #0284c7;
+    border-color: var(--sm-teal);
     background: #f8fafc;
   }
 
@@ -134,12 +191,12 @@
     margin-bottom: 10px;
     background: #ffffff;
     border-radius: 0 12px 12px 0;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+    box-shadow: 0 2px 6px rgba(11, 31, 51, 0.03);
   }
-  .schedule-item-row.work { border-left-color: #0284c7; }
+  .schedule-item-row.work { border-left-color: var(--sm-teal); }
   .schedule-item-row.commute { border-left-color: #f59e0b; }
   .schedule-item-row.food { border-left-color: #10b981; }
-  .schedule-item-row.unwind { border-left-color: #8b5cf6; }
+  .schedule-item-row.unwind { border-left-color: var(--sm-coral); }
 
   .extra-small {
     font-size: 0.75rem;
@@ -148,7 +205,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container py-4">
+<div class="container py-4 sm-page">
 
   <!-- Executive Hero Header -->
   <div class="sm-hero-card">
@@ -157,18 +214,18 @@
         <div class="sm-badge">
           <i class="bi bi-briefcase-fill me-1"></i> Yatrika Executive Stay Manager
         </div>
-        <h1 class="display-6 fw-bold mb-2">
-          Focus On Your Work. We Handle The Stays & Commutes.
+        <h1 class="display-6 fw-extrabold mb-2">
+          Focus On Your Work. We Handle The Stays &amp; Commutes.
         </h1>
         <p class="text-light opacity-75 mb-3" style="max-width: 680px; font-size: 0.95rem;">
-          Visiting a client office, tech park, or on-site sprint? Yatrika anchors your trip to your exact workplace, curating safety-verified stays within minimal commute radius (&le; 2.5 km), multimodal cab/metro routing, and stress-free productivity timelines.
+          Visiting a client office, tech park, or on-site sprint? Yatrika anchors your trip to your exact workplace, curating safety-verified stays within minimal commute radius (&le; 2.5 km), multimodal local routing, and stress-free productivity timelines.
         </p>
         <div class="d-flex flex-wrap gap-2">
           <span class="badge bg-white text-dark px-3 py-2 fw-semibold rounded-pill" style="font-size: 0.78rem;">
             <i class="bi bi-shield-check text-success me-1"></i> Multi-Criteria Stay Scoring
           </span>
           <span class="badge bg-white text-dark px-3 py-2 fw-semibold rounded-pill" style="font-size: 0.78rem;">
-            <i class="bi bi-car-front-fill text-primary me-1"></i> Peak Traffic Buffer Modeling
+            <i class="bi bi-car-front-fill text-turquoise me-1"></i> Peak Traffic Buffer Modeling
           </span>
           <span class="badge bg-white text-dark px-3 py-2 fw-semibold rounded-pill" style="font-size: 0.78rem;">
             <i class="bi bi-clock-history text-warning me-1"></i> Zero-Distraction Schedule
@@ -179,37 +236,37 @@
         <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-light rounded-pill px-3 py-2 fw-semibold me-2">
           <i class="bi bi-grid-fill me-1"></i> Dashboard
         </a>
-        <a href="{{ url_for('planner.new_trip') }}" class="btn btn-light text-primary rounded-pill px-3 py-2 fw-bold">
-          <i class="bi bi-compass me-1"></i> Vacation Planner
+        <a href="{{ url_for('planner.new_trip') }}" class="btn btn-light text-navy rounded-pill px-3 py-2 fw-bold">
+          <i class="bi bi-compass me-1 text-turquoise"></i> Vacation Planner
         </a>
       </div>
     </div>
   </div>
 
-  <!-- Popular Indian Tech Hubs Chips -->
+  <!-- Popular Indian Tech Hubs Chips (Optional Quick Fill) -->
   <div class="mb-4">
     <div class="d-flex align-items-center gap-2 flex-wrap">
-      <span class="text-muted extra-small fw-bold text-uppercase">CURATED TECH PARKS:</span>
-      <button type="button" class="quick-hub-btn active" onclick="setHubAndSearch('Manyata Tech Park, Bengaluru')">
-        <i class="bi bi-geo-alt me-1 text-primary"></i> Manyata Tech Park (BLR)
+      <span class="text-muted extra-small fw-bold text-uppercase">QUICK TECH HUBS:</span>
+      <button type="button" class="quick-hub-btn" onclick="setHubAndSearch('Manyata Tech Park, Bengaluru')">
+        <i class="bi bi-geo-alt me-1 text-turquoise"></i> Manyata Tech Park (BLR)
       </button>
       <button type="button" class="quick-hub-btn" onclick="setHubAndSearch('DLF Cyber City, Gurugram')">
-        <i class="bi bi-geo-alt me-1 text-primary"></i> DLF Cyber City (GGN)
+        <i class="bi bi-geo-alt me-1 text-turquoise"></i> DLF Cyber City (GGN)
       </button>
       <button type="button" class="quick-hub-btn" onclick="setHubAndSearch('BKC Bandra Kurla Complex, Mumbai')">
-        <i class="bi bi-geo-alt me-1 text-primary"></i> BKC (Mumbai)
+        <i class="bi bi-geo-alt me-1 text-turquoise"></i> BKC (Mumbai)
       </button>
       <button type="button" class="quick-hub-btn" onclick="setHubAndSearch('HITEC City, Hyderabad')">
-        <i class="bi bi-geo-alt me-1 text-primary"></i> HITEC City (HYD)
+        <i class="bi bi-geo-alt me-1 text-turquoise"></i> HITEC City (HYD)
       </button>
       <button type="button" class="quick-hub-btn" onclick="setHubAndSearch('Whitefield ITPL, Bengaluru')">
-        <i class="bi bi-geo-alt me-1 text-primary"></i> Whitefield ITPL (BLR)
+        <i class="bi bi-geo-alt me-1 text-turquoise"></i> Whitefield ITPL (BLR)
       </button>
       <button type="button" class="quick-hub-btn" onclick="setHubAndSearch('Hinjewadi Infotech Park, Pune')">
-        <i class="bi bi-geo-alt me-1 text-primary"></i> Hinjewadi IT Park (Pune)
+        <i class="bi bi-geo-alt me-1 text-turquoise"></i> Hinjewadi IT Park (Pune)
       </button>
       <button type="button" class="quick-hub-btn" onclick="setHubAndSearch('Tidel Park OMR, Chennai')">
-        <i class="bi bi-geo-alt me-1 text-primary"></i> Tidel Park (Chennai)
+        <i class="bi bi-geo-alt me-1 text-turquoise"></i> Tidel Park (Chennai)
       </button>
     </div>
   </div>
@@ -218,29 +275,34 @@
   <div class="sm-filter-card">
     <div class="row g-3 align-items-end">
       <div class="col-lg-4 col-md-6">
-        <label class="form-label small fw-bold text-navy mb-1">
-          <i class="bi bi-building me-1 text-primary"></i> Workplace / Tech Park Location
+        <label for="smWorkLocation" class="form-label small fw-bold text-navy mb-1">
+          <i class="bi bi-building me-1 text-turquoise"></i> Workplace / Tech Park / City
         </label>
-        <div class="input-group">
-          <span class="input-group-text bg-white border-end-0 text-muted">
-            <i class="bi bi-search"></i>
-          </span>
-          <input type="text" id="smWorkLocation" class="form-control border-start-0" 
-                 placeholder="e.g. Manyata Tech Park, BKC Mumbai, or office address" 
-                 value="Manyata Tech Park, Bengaluru" 
-                 onkeydown="if(event.key==='Enter') executeStaySearch()">
+        <div class="place-autocomplete-container" data-type="workplace" id="smWorkLocationContainer">
+          <div class="place-input-box sm-place-input-box">
+            <span class="place-input-icon"><i class="bi bi-search"></i></span>
+            <div class="place-input-content">
+              <input type="text" id="smWorkLocation" class="place-text-input"
+                     placeholder="Type any city, office, or tech park (e.g. Mysuru, BKC Mumbai)..."
+                     value=""
+                     autocomplete="off" />
+            </div>
+            <button type="button" class="place-clear-btn d-none" title="Clear location"><i class="bi bi-x-lg"></i></button>
+            <div class="place-indicator-chip d-none"><span class="place-chip-badge"></span></div>
+          </div>
+          <div class="place-rec-dropdown d-none"></div>
         </div>
       </div>
 
       <div class="col-lg-2 col-md-3 col-6">
-        <label class="form-label small fw-bold text-navy mb-1">
+        <label for="smStartDate" class="form-label small fw-bold text-navy mb-1">
           <i class="bi bi-calendar3 me-1 text-info"></i> Check-in Date
         </label>
         <input type="date" id="smStartDate" class="form-control" style="font-size: 0.88rem;">
       </div>
 
       <div class="col-lg-2 col-md-3 col-6">
-        <label class="form-label small fw-bold text-navy mb-1">
+        <label for="smDays" class="form-label small fw-bold text-navy mb-1">
           <i class="bi bi-clock-history me-1 text-warning"></i> Duration
         </label>
         <select id="smDays" class="form-select" style="font-size: 0.88rem;">
@@ -253,8 +315,8 @@
       </div>
 
       <div class="col-lg-2 col-md-6">
-        <label class="form-label small fw-bold text-navy mb-1">
-          <i class="bi bi-stars me-1 text-primary"></i> Class Tier
+        <label for="smTier" class="form-label small fw-bold text-navy mb-1">
+          <i class="bi bi-stars me-1 text-turquoise"></i> Class Tier
         </label>
         <select id="smTier" class="form-select" style="font-size: 0.88rem;">
           <option value="smart_corporate" selected>Smart Corporate</option>
@@ -264,41 +326,56 @@
       </div>
 
       <div class="col-lg-2 col-md-6">
-        <button type="button" id="btnExecuteSearch" class="btn btn-primary w-100 fw-bold py-2" 
-                style="background: linear-gradient(135deg, #0284c7, #0d9488); border: none;"
+        <button type="button" id="btnExecuteSearch" class="btn btn-turquoise w-100 fw-bold py-2"
                 onclick="executeStaySearch()">
           <span id="smBtnSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
           <i id="smBtnIcon" class="bi bi-lightning-charge-fill me-1"></i> Find Stays
         </button>
       </div>
     </div>
+    <div id="smValidationMsg" class="small text-danger fw-semibold mt-2 d-none">
+      <i class="bi bi-exclamation-circle me-1"></i> Please type a workplace, office address, or city above (or pick a quick hub).
+    </div>
+  </div>
+
+  <!-- Initial Prompt (before user searches) -->
+  <div id="smInitialPrompt" class="sm-empty-prompt mb-4">
+    <div class="mb-2">
+      <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 52px; height: 52px; background: rgba(0, 168, 150, 0.12); color: var(--sm-teal);">
+        <i class="bi bi-buildings fs-4"></i>
+      </span>
+    </div>
+    <h5 class="fw-bold text-navy mb-1">Enter Your Workplace or City to Begin</h5>
+    <p class="text-muted small mb-0">
+      Type any Indian city, corporate office, or tech park above to discover nearby work-ready stays, commute options, and a daily productivity schedule.
+    </p>
   </div>
 
   <!-- Loading Indicator -->
   <div id="smLoadingDock" class="text-center py-5 d-none">
-    <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status"></div>
-    <h5 class="fw-bold text-navy">Curating Work Stays & Multimodal Commutes...</h5>
-    <p class="text-muted small">Applying Section 4.3 multi-criteria scoring, OSRM road matrix, and traffic buffers.</p>
+    <div class="spinner-border text-turquoise mb-3" style="width: 3rem; height: 3rem;" role="status"></div>
+    <h5 class="fw-bold text-navy">Curating Work Stays &amp; Local Commutes...</h5>
+    <p class="text-muted small">Scoring nearby properties, road routing, and peak traffic buffers.</p>
   </div>
 
   <!-- Results Section -->
   <div id="smResultsArea" class="d-none">
 
     <!-- Workplace Hub Summary Banner -->
-    <div class="card p-3 p-md-4 mb-4 border-0 rounded-4" style="background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 100%); border: 1px solid #bae6fd !important;">
+    <div class="card p-3 p-md-4 mb-4 border-0 rounded-4" style="background: linear-gradient(135deg, #f0fdfa 0%, #eef4f7 100%); border: 1px solid #cce7e3 !important;">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-          <span class="badge bg-primary text-white extra-small fw-bold text-uppercase px-2 py-1 mb-1">WORKPLACE ANCHOR</span>
-          <h4 id="smHubTitle" class="fw-bold text-navy mb-0">Manyata Embassy Business Park</h4>
+          <span class="badge text-white extra-small fw-bold text-uppercase px-2 py-1 mb-1" style="background: var(--sm-teal);">WORKPLACE ANCHOR</span>
+          <h4 id="smHubTitle" class="fw-bold text-navy mb-0">Workplace Hub</h4>
           <div class="d-flex align-items-center gap-3 mt-1 flex-wrap">
-            <span id="smHubCityBadge" class="text-secondary small"><i class="bi bi-geo-alt-fill text-danger me-1"></i> Bengaluru, Karnataka</span>
+            <span id="smHubCityBadge" class="text-secondary small"><i class="bi bi-geo-alt-fill text-danger me-1"></i> India</span>
             <span class="text-muted extra-small">|</span>
-            <span class="small text-danger fw-semibold"><i class="bi bi-alarm-fill me-1"></i> Morning Peak Rush: <strong id="smPeakRushWindow">08:30 AM – 10:15 AM</strong></span>
+            <span class="small text-danger fw-semibold"><i class="bi bi-alarm-fill me-1"></i> Morning Peak Rush: <strong id="smPeakRushWindow">09:00 AM – 10:15 AM</strong></span>
           </div>
         </div>
         <div class="bg-white p-2 px-3 rounded-3 shadow-sm border border-light">
           <div class="extra-small text-muted fw-bold text-uppercase">TRAFFIC ADVISORY</div>
-          <div id="smTrafficTip" class="small fw-semibold text-navy">Leave 15m early to beat outer ring road underpass queue.</div>
+          <div id="smTrafficTip" class="small fw-semibold text-navy">Allow 15m buffer during peak morning rush.</div>
         </div>
       </div>
     </div>
@@ -307,9 +384,9 @@
     <div class="mb-4">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="fw-bold text-navy mb-0">
-          <i class="bi bi-buildings-fill me-2 text-primary"></i> Curated Work-Ready Stays (Ranked by Match Score)
+          <i class="bi bi-buildings-fill me-2 text-turquoise"></i> Curated Work-Ready Stays (Ranked by Match Score)
         </h5>
-        <span class="text-muted extra-small">Click a card to switch Base Camp & live recalculate commute</span>
+        <span class="text-muted extra-small">Click a card to switch Base Camp &amp; live recalculate commute</span>
       </div>
 
       <div class="row g-3" id="smStaysDeck">
@@ -328,7 +405,7 @@
         </div>
         <div class="d-flex align-items-center gap-2">
           <span id="smCommuteDistanceBadge" class="badge bg-light text-navy border px-3 py-2 fw-bold" style="font-size: 0.82rem;">
-            <i class="bi bi-speedometer2 me-1"></i> 1.1 km (5m drive / 14m walk)
+            <i class="bi bi-speedometer2 me-1"></i> -- km
           </span>
           <a id="smGmapsDirectBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary fw-semibold rounded-pill px-3">
             <i class="bi bi-map-fill me-1"></i> Open in Google Maps
@@ -399,9 +476,9 @@
         </div>
 
         <!-- Financial Dossier Card & Action -->
-        <div class="card p-3 border-0 rounded-4 shadow-sm" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #ffffff;">
+        <div class="card p-3 border-0 rounded-4 shadow-sm" style="background: linear-gradient(135deg, #0B1F33 0%, #132B45 100%); color: #ffffff;">
           <div class="d-flex justify-content-between align-items-start mb-2">
-            <span class="badge bg-primary text-white extra-small fw-bold">CORPORATE BUDGET</span>
+            <span class="badge text-white extra-small fw-bold" style="background: var(--sm-teal);">CORPORATE BUDGET</span>
             <span id="smFinancialTotal" class="fs-4 fw-bold text-warning">₹14,500</span>
           </div>
           <p class="extra-small opacity-75 mb-3" id="smFinancialSub">
@@ -412,8 +489,7 @@
             <button type="button" id="btnBookActiveWorkStay" class="btn btn-primary fw-bold py-2 rounded-3 text-white shadow-sm" style="background: #003580; border: none;" onclick="bookActiveWorkStay()">
               <i class="bi bi-building me-1"></i> Book Verified Stay
             </button>
-            <button type="button" id="btnSaveWorkTrip" class="btn btn-primary fw-bold py-2 rounded-3" 
-                    style="background: linear-gradient(135deg, #0284c7, #0d9488); border: none;"
+            <button type="button" id="btnSaveWorkTrip" class="btn btn-turquoise fw-bold py-2 rounded-3"
                     onclick="saveWorkTripDossier()">
               <span id="smSaveSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
               <i id="smSaveIcon" class="bi bi-folder-check me-1"></i> Save as Trip Dossier
@@ -545,9 +621,31 @@
   document.addEventListener("DOMContentLoaded", () => {
     const params = new URLSearchParams(window.location.search);
     const locParam = params.get("work_location") || params.get("hub") || params.get("q");
-    if (locParam) {
-      const locInput = document.getElementById("smWorkLocation");
-      if (locInput) locInput.value = locParam;
+    const locInput = document.getElementById("smWorkLocation");
+    const locContainer = document.getElementById("smWorkLocationContainer");
+    if (locParam && locInput) {
+      locInput.value = locParam;
+    }
+    if (window.initAllPlaceAutocompletes) {
+      window.initAllPlaceAutocompletes();
+    }
+    if (locParam && locContainer && locContainer._placeAutocomplete) {
+      locContainer._placeAutocomplete.toggleClearBtn();
+      locContainer._placeAutocomplete.updateSelectedBadge(locParam);
+    }
+
+    if (locInput) {
+      locInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.defaultPrevented) {
+          if (locContainer && locContainer._placeAutocomplete) {
+            locContainer._placeAutocomplete.closeDropdown();
+          }
+          executeStaySearch();
+        }
+      });
+      locInput.addEventListener("placeSelected", () => {
+        document.getElementById("smValidationMsg")?.classList.add("d-none");
+      });
     }
 
     const dateInput = document.getElementById("smStartDate");
@@ -572,13 +670,21 @@
       if (tierSelect) tierSelect.value = tierParam;
     }
 
-    // Automatically trigger initial search
-    setTimeout(executeStaySearch, 200);
+    // Auto-search only when a location query param was explicitly supplied
+    if (locParam && locParam.trim()) {
+      setTimeout(executeStaySearch, 150);
+    }
   });
 
   function setHubAndSearch(hubName) {
     const input = document.getElementById("smWorkLocation");
+    const container = document.getElementById("smWorkLocationContainer");
     if (input) input.value = hubName;
+    if (container && container._placeAutocomplete) {
+      container._placeAutocomplete.toggleClearBtn();
+      container._placeAutocomplete.updateSelectedBadge(hubName);
+      container._placeAutocomplete.closeDropdown();
+    }
 
     // Toggle button active state
     document.querySelectorAll(".quick-hub-btn").forEach(btn => {
@@ -593,8 +699,18 @@
     const dateInput = document.getElementById("smStartDate");
     const daysSelect = document.getElementById("smDays");
     const tierSelect = document.getElementById("smTier");
+    const valMsg = document.getElementById("smValidationMsg");
+    const initialPrompt = document.getElementById("smInitialPrompt");
 
-    const workLocation = locInput ? locInput.value.trim() : "Manyata Tech Park, Bengaluru";
+    const workLocation = locInput ? locInput.value.trim() : "";
+    if (!workLocation) {
+      if (valMsg) valMsg.classList.remove("d-none");
+      if (locInput) locInput.focus();
+      return;
+    }
+    if (valMsg) valMsg.classList.add("d-none");
+    if (initialPrompt) initialPrompt.classList.add("d-none");
+
     const startDate = dateInput ? dateInput.value : "";
     const numDays = daysSelect ? parseInt(daysSelect.value) : 3;
     const tier = tierSelect ? tierSelect.value : "smart_corporate";
@@ -609,6 +725,7 @@
     if (loadingDock) loadingDock.classList.remove("d-none");
     if (resultsArea) resultsArea.classList.add("d-none");
 
+    let searchSucceeded = false;
     try {
       const res = await fetch("/api/stay-manager/search", {
         method: "POST",
@@ -622,13 +739,14 @@
       });
 
       const data = await res.json();
-      if (data && data.success && data.package) {
+      if (res.ok && data && data.success && data.package && data.package.success !== false) {
         _currentPackage = data.package;
         _selectedStayIndex = 0;
         _activeScheduleDay = 1;
         renderStayManagerResults(data.package);
+        searchSucceeded = true;
       } else {
-        alert("Could not find stays for this location. Please try another tech park.");
+        alert(data?.error || data?.package?.error || "Could not find stays for this location. Please try another workplace or city.");
       }
     } catch (err) {
       console.error("[StayManager] Search error:", err);
@@ -637,7 +755,8 @@
       if (spinner) spinner.classList.add("d-none");
       if (icon) icon.classList.remove("d-none");
       if (loadingDock) loadingDock.classList.add("d-none");
-      if (resultsArea) resultsArea.classList.remove("d-none");
+      if (resultsArea && searchSucceeded) resultsArea.classList.remove("d-none");
+      if (initialPrompt && !searchSucceeded && !_currentPackage) initialPrompt.classList.remove("d-none");
     }
   }
 
@@ -698,17 +817,19 @@
                   <div class="extra-small text-muted">per night</div>
                 </div>
                 <div class="d-flex gap-1 flex-wrap">
-                  ${(stay.booking_links && stay.booking_links.booking_com) ? `
-                  <button type="button" class="btn btn-sm btn-primary extra-small px-2 fw-semibold" style="background: #003580; border-color: #003580;" title="Book directly on Booking.com" onclick="event.stopPropagation(); bookStayByPartner(${idx}, 'Booking.com');">
-                    <i class="bi bi-building me-1"></i>Booking.com
-                  </button>` : ''}
-                  <button type="button" class="btn btn-sm btn-outline-primary extra-small px-2 fw-semibold" title="Compare live rates on Google Hotels" onclick="event.stopPropagation(); bookStayByPartner(${idx}, 'Google Hotels');">
-                    <i class="bi bi-google me-1"></i>Google Hotels
-                  </button>
-                  ${(stay.booking_links && stay.booking_links.makemytrip) ? `
-                  <button type="button" class="btn btn-sm btn-outline-secondary extra-small px-2 fw-semibold" title="Book on MakeMyTrip" onclick="event.stopPropagation(); bookStayByPartner(${idx}, 'MakeMyTrip');">
-                    <i class="bi bi-box-arrow-up-right me-1"></i>MakeMyTrip
-                  </button>` : ''}
+                  ${(() => {
+                    const provs = (stay.booking_links && Array.isArray(stay.booking_links.providers) && stay.booking_links.providers.length)
+                      ? stay.booking_links.providers
+                      : [{ provider: 'Google Hotels', icon: 'bi-google' }];
+                    return provs.map(p => {
+                      const pEsc = String(p.provider || '').replace(/'/g, "\\'");
+                      const cls = p.provider === 'Booking.com'
+                        ? 'btn-primary text-white'
+                        : (p.provider === 'Google Hotels' ? 'btn-outline-primary' : 'btn-outline-secondary');
+                      const extraStyle = p.provider === 'Booking.com' ? 'style="background: #003580; border-color: #003580;"' : '';
+                      return `<button type="button" class="btn btn-sm ${cls} extra-small px-2 fw-semibold" ${extraStyle} title="${p.label || ('Book on ' + p.provider)}" onclick="event.stopPropagation(); bookStayByPartner(${idx}, '${pEsc}');"><i class="bi ${p.icon || 'bi-box-arrow-up-right'} me-1"></i>${p.provider}</button>`;
+                    }).join('');
+                  })()}
                   <button type="button" class="btn btn-sm ${isSelected ? 'btn-success' : 'btn-outline-primary'} extra-small fw-bold px-2" onclick="event.stopPropagation(); selectStayByIndex(${idx});">
                     ${isSelected ? 'Active' : 'Select'}
                   </button>
@@ -777,14 +898,22 @@
     const query = buildSearchQuery(hotelName, cleanCity);
     const { sIso, eIso } = getStayManagerDates();
     const bl = stay.booking_links || {};
+    const matchedProv = Array.isArray(bl.providers)
+      ? bl.providers.find(p => String(p.provider || '').toLowerCase() === String(provider || '').toLowerCase())
+      : null;
 
     let targetUrl = '';
-    if (provider === 'Booking.com' && bl.booking_com) {
+    if (matchedProv && matchedProv.url) {
+      targetUrl = matchedProv.url;
+    } else if (provider === 'Booking.com' && bl.booking_com) {
       targetUrl = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(query)}&checkin=${sIso}&checkout=${eIso}&group_adults=1&no_rooms=1`;
     } else if (provider === 'MakeMyTrip' && bl.makemytrip) {
       targetUrl = bl.makemytrip;
+    } else if (bl.google_hotels && provider === 'Google Hotels') {
+      targetUrl = bl.google_hotels;
     } else {
-      targetUrl = `https://www.google.com/travel/search?q=${encodeURIComponent(query + (hotelName ? '' : ' hotels'))}&dates=${sIso},${eIso}`;
+      const ghQ = stay.google_hotels_query || (query + (hotelName ? '' : ' hotels'));
+      targetUrl = `https://www.google.com/travel/search?q=${encodeURIComponent(ghQ)}&dates=${sIso},${eIso}&curr=INR&gl=in`;
     }
 
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
@@ -812,39 +941,45 @@
     const cabFarePeak = Math.round(cabFareBase * 1.25);
     const autoFare = Math.max(35, Math.round(30 + (distKm * 15)));
 
+    const hasMetro = Boolean(hub.has_metro ?? _currentPackage?.commute?.has_metro ?? _currentPackage?.commute?.modes?.metro);
+    const updatedModes = {
+      cab: {
+        name: "Uber / Ola / Rapid Cab",
+        fare_range: `₹${Math.round(cabFareNormal * 0.95)} – ₹${Math.round(cabFarePeak * 1.1)}`,
+        duration_str: `${driveMins}–${peakMins} mins`,
+        tip: "Hotel portico pickup available. Book 5 mins prior."
+      },
+      auto: {
+        name: "Auto Rickshaw",
+        fare_range: `₹${autoFare} – ₹${autoFare + 25}`,
+        duration_str: `${driveMins + 2} mins`,
+        tip: "Quick hops under 3 km. Available right at hotel gate."
+      },
+      walking: {
+        name: "Pedestrian Walk",
+        duration_str: `${walkMins} mins`,
+        feasible: distKm <= 1.8,
+        tip: distKm <= 1.8 ? "Paved footpaths available. Great refreshing morning walk." : "Over 2 km; riding a cab or auto is recommended."
+      }
+    };
+    if (hasMetro) {
+      updatedModes.metro = {
+        name: "Metro Transit",
+        station: hub.nearest_metro || "Nearest Metro",
+        fare_str: "₹15 – ₹35",
+        tip: "Zero traffic delays during peak evening rush."
+      };
+    }
+
     const updatedCommute = {
       distance_km: distKm,
       normal_commute_mins: driveMins,
       peak_commute_mins: peakMins,
       walk_mins: walkMins,
       is_walkable: distKm <= 1.8,
+      has_metro: hasMetro,
       gmaps_url: `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(stay.name + ', ' + (stay.address || ''))}&destination=${encodeURIComponent(hub.name + ', ' + (hub.city || ''))}&travelmode=driving`,
-      modes: {
-        cab: {
-          name: "Uber / Ola / Rapid Cab",
-          fare_range: `₹${Math.round(cabFareNormal * 0.95)} – ₹${Math.round(cabFarePeak * 1.1)}`,
-          duration_str: `${driveMins}–${peakMins} mins`,
-          tip: "Hotel portico pickup available. Book 5 mins prior."
-        },
-        metro: {
-          name: "Metro Transit",
-          station: hub.nearest_metro || "Nearest Metro",
-          fare_str: "₹15 – ₹35",
-          tip: "Zero traffic delays during peak evening rush."
-        },
-        auto: {
-          name: "Auto Rickshaw",
-          fare_range: `₹${autoFare} – ₹${autoFare + 25}`,
-          duration_str: `${driveMins + 2} mins`,
-          tip: "Quick hops under 3 km. Available right at hotel gate."
-        },
-        walking: {
-          name: "Pedestrian Walk",
-          duration_str: `${walkMins} mins`,
-          feasible: distKm <= 1.8,
-          tip: distKm <= 1.8 ? "Paved footpaths available. Great refreshing morning walk." : "Over 2 km; riding a cab or auto is recommended."
-        }
-      },
+      modes: updatedModes,
       nav_steps: [
         `Depart from ${stay.name} toward main road`,
         `Head straight toward ${hub.name} main gate`,
@@ -869,8 +1004,11 @@
 
     if (modesRow) {
       const modes = commute.modes || {};
+      const showMetro = Boolean(modes.metro && hub.has_metro !== false && commute.has_metro !== false);
+      const colClass = showMetro ? "col-md-3 col-6" : "col-md-4 col-6";
+
       modesRow.innerHTML = `
-        <div class="col-md-3 col-6">
+        <div class="${colClass}">
           <div class="commute-mode-tile">
             <div class="d-flex justify-content-between align-items-center mb-1">
               <span class="fw-bold text-navy extra-small"><i class="bi bi-car-front-fill me-1 text-primary"></i> Cab (Uber/Ola)</span>
@@ -880,7 +1018,8 @@
             <div class="extra-small text-muted">${modes.cab?.tip || 'Hotel pickup'}</div>
           </div>
         </div>
-        <div class="col-md-3 col-6">
+        ${showMetro ? `
+        <div class="${colClass}">
           <div class="commute-mode-tile">
             <div class="d-flex justify-content-between align-items-center mb-1">
               <span class="fw-bold text-navy extra-small"><i class="bi bi-train-front-fill me-1 text-success"></i> Metro</span>
@@ -889,8 +1028,8 @@
             <div class="small fw-semibold text-secondary mb-1 text-truncate" title="${modes.metro?.station || ''}">🚇 ${modes.metro?.station || 'Metro'}</div>
             <div class="extra-small text-muted">${modes.metro?.tip || 'Zero traffic'}</div>
           </div>
-        </div>
-        <div class="col-md-3 col-6">
+        </div>` : ''}
+        <div class="${colClass}">
           <div class="commute-mode-tile">
             <div class="d-flex justify-content-between align-items-center mb-1">
               <span class="fw-bold text-navy extra-small"><i class="bi bi-truck-front-fill me-1 text-warning"></i> Auto Rickshaw</span>
@@ -900,7 +1039,7 @@
             <div class="extra-small text-muted">${modes.auto?.tip || 'Quick hop'}</div>
           </div>
         </div>
-        <div class="col-md-3 col-6">
+        <div class="${colClass}">
           <div class="commute-mode-tile">
             <div class="d-flex justify-content-between align-items-center mb-1">
               <span class="fw-bold text-navy extra-small"><i class="bi bi-person-walking me-1 text-info"></i> Walking</span>

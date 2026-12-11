@@ -819,14 +819,37 @@ def _get_authentic_indian_plan(dest, days, travelers, total_budget, style, trans
         "best_value_tips": ["Travel mid-week (Tuesday to Thursday) to enjoy 30% lower homestay tariffs"]
     }
 
-    # Hotels
-    hotels_data = {
-        "budget_hotels":    profile["hotels"][:1],
-        "mid_range_hotels": profile["hotels"][1:2] or profile["hotels"][:1],
-        "luxury_hotels":    profile["hotels"][2:3] or profile["hotels"][-1:],
-        "recommended_area": f"Central area or scenic plantations around {dest.title()}",
-        "booking_advice":   "Book verified homestays 1-2 weeks in advance for weekends and holidays."
-    }
+    # ── Hotels (prefer verified + live-discovered city properties) ───────
+    from backend.services.booking.verified_hotels import discover_verified_hotels_for_city
+    discovered_city_hotels = discover_verified_hotels_for_city(dest, start_date=start_date, limit=12, min_rating=3.5, min_safety=8.5)
+    if discovered_city_hotels:
+        budget_h = [h for h in discovered_city_hotels if float(h.get("price_per_night", 2500)) < 2500][:4]
+        mid_h = [h for h in discovered_city_hotels if 2500 <= float(h.get("price_per_night", 2500)) < 5000][:4]
+        lux_h = [h for h in discovered_city_hotels if float(h.get("price_per_night", 2500)) >= 5000][:4]
+        hotels_data = {
+            "budget_hotels": budget_h,
+            "mid_range_hotels": mid_h,
+            "luxury_hotels": lux_h,
+            "recommended_area": f"Central area of {dest.title()}",
+            "booking_advice": "All listed stays are verified for live availability and deduplicated by city."
+        }
+        base_stay = discovered_city_hotels[0]
+    else:
+        prof_hotels = list(profile.get("hotels") or [])
+        hotels_data = {
+            "budget_hotels": prof_hotels[:1],
+            "mid_range_hotels": prof_hotels[1:2],
+            "luxury_hotels": prof_hotels[2:3],
+            "recommended_area": f"Central area or scenic plantations around {dest.title()}",
+            "booking_advice": "Book verified stays 1-2 weeks in advance for weekends and holidays."
+        }
+        base_stay = prof_hotels[0] if prof_hotels else {
+            "name": f"Stays in {dest.title()}",
+            "price_per_night": 2200,
+            "rating": 4.4,
+            "safety_score": 9.2,
+            "google_hotels_query": f"{dest.title()} hotels",
+        }
 
     # Transport
     transport_data = {
@@ -843,13 +866,6 @@ def _get_authentic_indian_plan(dest, days, travelers, total_budget, style, trans
         "transport_passes": ["KSRTC Sarige / RTC Day Pass (where applicable)"],
         "navigation_tips": ["Download Google Maps offline before heading into hilly forest areas"],
         "scam_alerts": ["Always confirm auto rickshaw / taxi fares before getting in"]
-    }
-
-    base_stay = profile["hotels"][0] if profile.get("hotels") else {
-        "name": f"Hotel {dest.title()} Grand",
-        "price_per_night": 2000,
-        "rating": 4.5,
-        "safety_score": 9.2
     }
     transit_info = {
         "mode": transport.title(),
@@ -1029,7 +1045,8 @@ def generate_complete_travel_plan(trip_data: dict) -> dict:
             _, _, checked_plan = validate_and_enforce_constraints(agent_plan, trip_data)
             # 2. IBM Granite Grounded Enhancement Layer (Enrich with cultural wisdom, dialect phrases, day pacing)
             enriched_plan = enrich_plan_with_granite(checked_plan, trip_data)
-            enriched_plan["booking_links"] = build_booking_links(trip_data)
+            base_h_name = (enriched_plan.get("base_camp_stay") or {}).get("name") or trip_data.get("stay_name")
+            enriched_plan["booking_links"] = build_booking_links(trip_data, hotel_name=base_h_name)
             enriched_plan["emergency"] = get_emergency_contacts(dest)
             if enriched_plan.get("itinerary"):
                 enriched_plan["itinerary"] = attach_weather_forecast_to_itinerary(enriched_plan["itinerary"], dest, start_date)
@@ -1041,7 +1058,8 @@ def generate_complete_travel_plan(trip_data: dict) -> dict:
     # Fallback to authentic Indian destination engine
     fallback_plan = _get_authentic_indian_plan(dest, days, travelers, total_budget, style, transport, start_date)
     _, _, checked_fallback = validate_and_enforce_constraints(fallback_plan, trip_data)
-    checked_fallback["booking_links"] = build_booking_links(trip_data)
+    fb_h_name = (checked_fallback.get("base_camp_stay") or {}).get("name") or trip_data.get("stay_name")
+    checked_fallback["booking_links"] = build_booking_links(trip_data, hotel_name=fb_h_name)
     checked_fallback["emergency"] = get_emergency_contacts(dest)
     if checked_fallback.get("itinerary"):
         checked_fallback["itinerary"] = attach_weather_forecast_to_itinerary(checked_fallback["itinerary"], dest, start_date)

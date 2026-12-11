@@ -628,27 +628,155 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
             pass
 
     # 2. Calibrated 2026 IRCTC / ConfirmTkt passenger fare computation (includes reservation + SF + 5% AC GST)
-    def calc_irctc_app_fare(code):
+    def calc_irctc_app_fare(code, seg_km: float = None):
+        km = float(seg_km if seg_km is not None else dist_km)
         c = (code or "3A").upper()
         if c in ["2S", "SECOND"]:
-            base = 55 + max(0, round((dist_km - 50) * 0.24)) + 15
+            base = 55 + max(0, round((km - 50) * 0.24)) + 15
             return max(75, base)
         elif c in ["SL", "SLEEPER"]:
-            base = 155 + max(0, round((dist_km - 150) * 0.48)) + 20 + 30
+            base = 155 + max(0, round((km - 150) * 0.48)) + 20 + 30
             return max(185, base)
         elif c in ["CC", "CHAIR CAR"]:
-            raw = 320 + max(0, round((dist_km - 150) * 1.15)) + 40 + 45
+            raw = 320 + max(0, round((km - 150) * 1.15)) + 40 + 45
             return max(410, round(raw * 1.05))
         elif c in ["3A", "3-TIER AC"]:
-            raw = 475 + max(0, round((dist_km - 150) * 1.12)) + 40 + 45
+            raw = 475 + max(0, round((km - 150) * 1.12)) + 40 + 45
             return max(530, round(raw * 1.05))
         elif c in ["2A", "2-TIER AC"]:
-            raw = 710 + max(0, round((dist_km - 150) * 1.56)) + 50 + 45
+            raw = 710 + max(0, round((km - 150) * 1.56)) + 50 + 45
             return max(760, round(raw * 1.05))
         elif c in ["1A", "FIRST AC", "EC"]:
-            raw = 1220 + max(0, round((dist_km - 150) * 2.55)) + 60 + 75
+            raw = 1220 + max(0, round((km - 150) * 2.55)) + 60 + 75
             return max(1320, round(raw * 1.05))
-        return max(530, round((475 + max(0, dist_km - 150) * 1.12 + 85) * 1.05))
+        return max(530, round((475 + max(0, km - 150) * 1.12 + 85) * 1.05))
+
+    def _build_classes_for_seg(seg: dict, seg_km: float) -> list:
+        classes = []
+        if seg.get("has_sl", True) or not seg.get("has_cc", False):
+            classes.append({"code": "2S", "fare": calc_irctc_app_fare("2S", seg_km), "status": "AVAILABLE - 84"})
+            classes.append({"code": "SL", "fare": calc_irctc_app_fare("SL", seg_km), "status": "AVAILABLE - 42"})
+        if seg.get("has_cc"):
+            classes.append({"code": "CC", "fare": calc_irctc_app_fare("CC", seg_km), "status": "AVAILABLE - 32"})
+        if seg.get("has_3a", True):
+            classes.append({"code": "3A", "fare": calc_irctc_app_fare("3A", seg_km), "status": "AVAILABLE - 18"})
+        if seg.get("has_2a", True):
+            classes.append({"code": "2A", "fare": calc_irctc_app_fare("2A", seg_km), "status": "RAC - 06"})
+        if seg.get("has_1a"):
+            classes.append({"code": "1A", "fare": calc_irctc_app_fare("1A", seg_km), "status": "AVAILABLE - 04"})
+        return classes or [
+            {"code": "SL", "fare": calc_irctc_app_fare("SL", seg_km), "status": "AVAILABLE - 42"},
+            {"code": "3A", "fare": calc_irctc_app_fare("3A", seg_km), "status": "AVAILABLE - 18"},
+        ]
+
+    def _build_intermediate_road_options(hub_city: str, target_city: str, road_km: float, transfer_hrs: float, hub_coords=None) -> dict:
+        """Build deduplicated connecting cab & bus options from an intermediate station to the destination."""
+        from backend.services.booking.booking_service import build_ola_uber_deep_links, get_city_slug
+        from backend.agents_models.coord_resolver import resolve_destination_coords
+
+        dst_coords = resolve_destination_coords(target_city)
+        deep = build_ola_uber_deep_links(hub_city, target_city, s_coords=hub_coords, d_coords=dst_coords)
+
+        r_km = max(10.0, float(road_km or 50.0))
+        hrs = max(0.5, float(transfer_hrs or round(r_km / 45.0, 1)))
+        dur_mins = max(25, int(round(hrs * 60)))
+        dur_str = f"{dur_mins // 60}h {dur_mins % 60:02d}m" if dur_mins >= 60 else f"{dur_mins}m"
+
+        tolls = round(r_km * 1.25)
+        ola_fare = round((max(r_km, 45.0) * 14.0 + 180 + tolls) * 1.05)
+        uber_fare = round((max(r_km, 45.0) * 13.5 + 150 + tolls) * 1.05)
+        sedan_fare = round((max(r_km, 50.0) * 15.0 + 200 + tolls) * 1.05)
+        bus_fare = max(60, round(r_km * 1.85))
+
+        raw_cabs = [
+            {
+                "provider": "Ola Outstation",
+                "operator": "Ola Outstation",
+                "type": "App-Booked Connecting Cab",
+                "from_point": f"{hub_city} Railway Station",
+                "to_point": target_city.title(),
+                "distance_km": round(r_km, 1),
+                "duration": dur_str,
+                "fare": ola_fare,
+                "booking_url": deep["ola_url"],
+                "pickup": deep["source"],
+                "dropoff": deep["destination"],
+                "pickup_lat": deep["source_lat"],
+                "pickup_lon": deep["source_lon"],
+                "dropoff_lat": deep["dest_lat"],
+                "dropoff_lon": deep["dest_lon"],
+            },
+            {
+                "provider": "Uber Intercity",
+                "operator": "Uber Intercity",
+                "type": "App-Booked Connecting Ride",
+                "from_point": f"{hub_city} Railway Station",
+                "to_point": target_city.title(),
+                "distance_km": round(r_km, 1),
+                "duration": dur_str,
+                "fare": uber_fare,
+                "booking_url": deep["uber_url"],
+                "pickup": deep["source"],
+                "dropoff": deep["destination"],
+                "pickup_lat": deep["source_lat"],
+                "pickup_lon": deep["source_lon"],
+                "dropoff_lat": deep["dest_lat"],
+                "dropoff_lon": deep["dest_lon"],
+            },
+            {
+                "provider": "Outstation Sedan Cab",
+                "operator": f"{hub_city} Station Pre-Paid Sedan Cab",
+                "type": "Dedicated AC Cab",
+                "from_point": f"{hub_city} Railway Station",
+                "to_point": target_city.title(),
+                "distance_km": round(r_km, 1),
+                "duration": dur_str,
+                "fare": sedan_fare,
+                "booking_url": f"https://www.google.com/maps/dir/?api=1&origin={requests.utils.quote(hub_city)}&destination={requests.utils.quote(target_city)}&travelmode=driving",
+                "pickup": hub_city,
+                "dropoff": target_city.title(),
+            },
+        ]
+
+        h_slug = get_city_slug(hub_city, default=hub_city.lower().replace(" ", "-"))
+        t_slug = get_city_slug(target_city, default=target_city.lower().replace(" ", "-"))
+        redbus_url = f"https://www.redbus.in/bus-tickets/{requests.utils.quote(h_slug)}-to-{requests.utils.quote(t_slug)}"
+        raw_buses = [
+            {
+                "provider": "RedBus",
+                "operator": f"State RTC / Express Bus ({hub_city} ➔ {target_city.title()})",
+                "type": "Connecting Highway Bus",
+                "from_point": f"{hub_city} Bus Stand / Station",
+                "to_point": f"{target_city.title()} Bus Stand",
+                "distance_km": round(r_km, 1),
+                "duration": dur_str,
+                "fare": bus_fare,
+                "frequency": "Every 20–30 mins",
+                "booking_url": redbus_url,
+                "pickup": hub_city,
+                "dropoff": target_city.title(),
+            }
+        ]
+
+        def _dedupe_road(items):
+            out = []
+            seen = set()
+            for it in items:
+                k = (str(it.get("provider", "")).lower(), str(it.get("pickup", "")).lower(), str(it.get("dropoff", "")).lower())
+                if k not in seen:
+                    seen.add(k)
+                    out.append(it)
+            return out
+
+        cabs = _dedupe_road(raw_cabs)
+        buses = _dedupe_road(raw_buses)
+        return {
+            "cabs": cabs,
+            "buses": buses,
+            "cab_cost": min(c["fare"] for c in cabs),
+            "bus_cost": min(b["fare"] for b in buses),
+            "dur_str": dur_str,
+        }
 
     fare_per_seat = calc_irctc_app_fare(train_class)
     transfer_cab_fee = dst_hub.get("rail_transfer_cab_cost", 0) if not dst_hub["has_railway"] else 0
@@ -681,16 +809,212 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
         corridor_key = ("CSMT", "MAO")
 
     schedules = []
+    intermediate_hub_meta = None
+    no_direct_rail_found = False
+
     if corridor_key in VERIFIED_IRCTC_CORRIDORS:
         schedules = list(VERIFIED_IRCTC_CORRIDORS[corridor_key])
     else:
-        # Check if 2-Train Connecting Alternative exists
+        # Check curated 2-Train Connecting Alternative first (Ooty/Coorg)
         connecting = build_connecting_train_alternative(src_code, dst_code, src_hub, dst_hub, travelers, train_class)
         if connecting:
             schedules.extend(connecting)
-        else:
-            # Check reverse or nearby corridor trains, or build connecting hop via State Capital
-            cap_hub = "KSR Bengaluru (SBC)" if "karnataka" in src_hub.get("bus_terminal_name", "").lower() or src_code in ["DWR", "UBL", "MAJN", "MYS", "BGK"] else "New Delhi (NDLS)"
+        elif src_code != dst_code:
+            # Query DataMeet Indian Railways Network (schedules.json + stations.json)
+            from .rail_network import (
+                find_direct_trains,
+                find_intermediate_rail_hubs,
+                find_two_train_connections,
+                get_station_coords,
+            )
+            from backend.agents_models.coord_resolver import resolve_destination_coords
+
+            direct_trains = find_direct_trains(src_code, dst_code, max_results=6)
+            if direct_trains:
+                for dt in direct_trains:
+                    seg_km = dt["distance_km"]
+                    cls_info = _build_classes_for_seg(dt, seg_km)
+                    schedules.append({
+                        "train_number": dt["train_number"],
+                        "train_name": dt["train_name"],
+                        "train_type": dt["train_type"],
+                        "departure": dt["departure"],
+                        "arrival": dt["arrival"],
+                        "duration": dt["duration"],
+                        "runs_on": "Scheduled IRCTC Service",
+                        "origin_station": f"{dt['board_name']} ({dt['board_code']})",
+                        "dest_station": f"{dt['alight_name']} ({dt['alight_code']})",
+                        "classes_info": cls_info,
+                        "fare_per_seat": cls_info[0]["fare"],
+                        "is_direct": True,
+                    })
+            else:
+                # No direct train exists -> discover intermediate station(s) like Bhubaneswar for Puri
+                no_direct_rail_found = True
+                dst_coords = get_station_coords(dst_code) or resolve_destination_coords(dest)
+                inter_hubs = find_intermediate_rail_hubs(src_code, dst_code, dst_coords=dst_coords, max_results=4)
+
+                seen_inter_keys = set()
+                used_leg1_nums = set()
+                for ih in inter_hubs:
+                    t_num = str(ih["train_number"]).strip()
+                    h_code = ih["hub_code"]
+                    dedupe_key = (t_num, h_code)
+                    if dedupe_key in seen_inter_keys:
+                        continue
+                    seen_inter_keys.add(dedupe_key)
+                    used_leg1_nums.add(t_num)
+
+                    seg_km = ih["distance_km"]
+                    cls_info = _build_classes_for_seg(ih, seg_km)
+                    road_opts = _build_intermediate_road_options(
+                        ih["hub_city"], dest.title(), ih["transfer_road_km"], ih["transfer_hours"],
+                        hub_coords=(ih.get("hub_lat"), ih.get("hub_lon")),
+                    )
+
+                    if intermediate_hub_meta is None:
+                        intermediate_hub_meta = {
+                            "hub_name": ih["hub_name"],
+                            "hub_code": h_code,
+                            "hub_city": ih["hub_city"],
+                            "dist_km": ih["transfer_road_km"],
+                            "hours": ih["transfer_hours"],
+                            "cab_cost": road_opts["cab_cost"],
+                            "bus_cost": road_opts["bus_cost"],
+                            "cab_options": road_opts["cabs"],
+                            "bus_options": road_opts["buses"],
+                        }
+
+                    train_leg = {
+                        "leg_type": "train",
+                        "leg_title": f"Leg 1: {ih['train_name']} #{t_num}",
+                        "operator": ih["train_name"],
+                        "train_number": t_num,
+                        "departure": ih["departure"],
+                        "arrival": ih["arrival"],
+                        "from_point": f"{ih['board_name']} ({ih['board_code']})",
+                        "to_point": f"{ih['hub_name']} ({h_code})",
+                        "duration": ih["duration"],
+                        "fare_per_seat": cls_info[0]["fare"],
+                        "classes_info": cls_info,
+                    }
+                    transfer_wait = {
+                        "leg_type": "layover",
+                        "leg_title": f"Transfer at {ih['hub_city']} ({h_code})",
+                        "instruction": f"Exit {ih['hub_name']} to Pre-Paid Cab / Bus Stand ({ih['transfer_road_km']} km to {dest.title()})",
+                        "duration": "30m buffer",
+                    }
+                    road_leg = {
+                        "leg_type": "bus",
+                        "leg_title": f"Leg 2: Connecting Cab / Bus ({ih['hub_city']} ➔ {dest.title()})",
+                        "operator": f"Ola/Uber Cab (~₹{road_opts['cab_cost']:,}) or State RTC/RedBus (~₹{road_opts['bus_cost']})",
+                        "from_point": f"{ih['hub_city']} ({h_code})",
+                        "to_point": dest.title(),
+                        "departure": ih["arrival_hhmm"],
+                        "arrival": dest.title(),
+                        "duration": road_opts["dur_str"],
+                        "fare_per_seat": road_opts["bus_cost"],
+                        "cab_fare": road_opts["cab_cost"],
+                    }
+
+                    schedules.append({
+                        "train_number": t_num,
+                        "train_name": f"{ih['train_name']} (via {ih['hub_city']} {h_code} + Cab/Bus)",
+                        "train_type": f"Train to {ih['hub_city']} ({h_code}) + Connecting Cab / Bus",
+                        "departure": ih["departure"],
+                        "arrival": ih["arrival"],
+                        "duration": f"{ih['duration']} + {road_opts['dur_str']} Road",
+                        "runs_on": "Intermediate Hub Route",
+                        "origin_station": f"{ih['board_name']} ({ih['board_code']})",
+                        "dest_station": f"{ih['hub_name']} ({h_code}) — {ih['transfer_road_km']} km to {dest.title()}",
+                        "classes_info": cls_info,
+                        "fare_per_seat": cls_info[0]["fare"],
+                        "is_direct": False,
+                        "is_intermediate_hub": True,
+                        "intermediate_hub_code": h_code,
+                        "intermediate_hub_name": ih["hub_name"],
+                        "intermediate_hub_city": ih["hub_city"],
+                        "transfer_dist_km": ih["transfer_road_km"],
+                        "transfer_hours": ih["transfer_hours"],
+                        "transfer_bus_fare": road_opts["bus_cost"],
+                        "transfer_cab_fare": road_opts["cab_cost"],
+                        "cab_options": road_opts["cabs"],
+                        "bus_options": road_opts["buses"],
+                        "connecting_hub": f"{ih['hub_name']} ({h_code})",
+                        "connecting_legs": [train_leg, transfer_wait, road_leg],
+                    })
+
+                # Also add distinct 2-train rail connections (never duplicating trains already listed)
+                two_trains = find_two_train_connections(
+                    src_code, dst_code, max_results=2, exclude_leg1_trains=used_leg1_nums
+                )
+                for tt in two_trains:
+                    l1, l2 = tt["leg1"], tt["leg2"]
+                    c1 = _build_classes_for_seg(l1, l1["distance_km"])
+                    c2 = _build_classes_for_seg(l2, l2["distance_km"])
+                    # Combine matching class fares
+                    c2_map = {x["code"]: x["fare"] for x in c2}
+                    comb_classes = []
+                    for x in c1:
+                        comb_classes.append({
+                            "code": x["code"],
+                            "fare": x["fare"] + c2_map.get(x["code"], c2[0]["fare"]),
+                            "status": "AVAILABLE",
+                        })
+                    tot_mins = l1["duration_mins"] + l2["duration_mins"] + 90
+                    schedules.append({
+                        "train_number": f"{l1['train_number']} -> {l2['train_number']}",
+                        "train_name": f"2-Train via {tt['hub_city']}: {l1['train_name']} + {l2['train_name']}",
+                        "train_type": f"2-Train Connecting Route via {tt['hub_city']} ({tt['hub_code']})",
+                        "departure": l1["departure"],
+                        "arrival": l2["arrival"],
+                        "duration": f"{tot_mins // 60}h {tot_mins % 60:02d}m Total",
+                        "runs_on": "2-Train Interchange",
+                        "origin_station": f"{src_hub['nearest_station_name']} ({src_code})",
+                        "dest_station": f"{dst_hub['nearest_station_name']} ({dst_code})",
+                        "classes_info": comb_classes,
+                        "fare_per_seat": comb_classes[0]["fare"],
+                        "is_direct": False,
+                        "is_connecting": True,
+                        "connecting_hub": f"{tt['hub_name']} ({tt['hub_code']})",
+                        "connecting_legs": [
+                            {
+                                "leg_type": "train",
+                                "leg_title": f"Train 1: {l1['train_name']} #{l1['train_number']}",
+                                "train_number": l1["train_number"],
+                                "train_name": l1["train_name"],
+                                "from_point": f"{src_hub['nearest_station_name']} ({src_code})",
+                                "to_point": f"{tt['hub_name']} ({tt['hub_code']})",
+                                "departure": l1["departure"],
+                                "arrival": l1["arrival"],
+                                "duration": l1["duration"],
+                                "fare_per_seat": c1[0]["fare"],
+                                "classes_info": c1,
+                            },
+                            {
+                                "leg_type": "layover",
+                                "leg_title": f"Platform Interchange at {tt['hub_city']} ({tt['hub_code']})",
+                                "instruction": f"Transfer at {tt['hub_name']} junction to connecting train",
+                                "duration": "1h 30m buffer",
+                            },
+                            {
+                                "leg_type": "train",
+                                "leg_title": f"Train 2: {l2['train_name']} #{l2['train_number']}",
+                                "train_number": l2["train_number"],
+                                "train_name": l2["train_name"],
+                                "from_point": f"{tt['hub_name']} ({tt['hub_code']})",
+                                "to_point": f"{dst_hub['nearest_station_name']} ({dst_code})",
+                                "departure": l2["departure"],
+                                "arrival": l2["arrival"],
+                                "duration": l2["duration"],
+                                "fare_per_seat": c2[0]["fare"],
+                                "classes_info": c2,
+                            },
+                        ],
+                    })
+
+        if not schedules and not no_direct_rail_found:
+            # Same-hub or unmapped fallback without fabricating a fake express if rail disconnected
             schedules = [
                 {
                     "train_number": "12080",
@@ -712,11 +1036,37 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
                 }
             ]
 
-    selected_sched = schedules[0]
+    # Strict final deduplication on schedules by (train_number, intermediate_hub_code)
+    deduped_schedules = []
+    seen_sched_keys = set()
+    for s in schedules:
+        sk = (str(s.get("train_number", "")).strip().upper(), str(s.get("intermediate_hub_code", "")).strip().upper())
+        if sk not in seen_sched_keys:
+            seen_sched_keys.add(sk)
+            deduped_schedules.append(s)
+    schedules = deduped_schedules
+
+    selected_sched = schedules[0] if schedules else {
+        "train_number": "N/A",
+        "train_name": f"Bus / Cab Fallback ({source.title()} ➔ {dest.title()})",
+        "departure": "07:00",
+        "arrival": "18:00",
+        "duration": f"{max(2, round(dist_km / 48.0))}h 0m",
+        "fare_per_seat": max(200, round(dist_km * 2.0)),
+        "classes_info": [],
+        "is_direct": False,
+    }
     arrival_time_str = selected_sched["arrival"]
     source_tag = "IRCTC Official Live Timetable"
 
-    if not dst_hub["has_railway"]:
+    if intermediate_hub_meta:
+        dst_station_label = f"{intermediate_hub_meta['hub_name']} ({intermediate_hub_meta['hub_code']}) — {intermediate_hub_meta['dist_km']} km to {dest.title()}"
+        location_notice = (
+            f"Notice: No direct train operates between {source.title()} ({src_code}) and {dest.title()} ({dst_code}). "
+            f"Train reaches intermediate station {intermediate_hub_meta['hub_city']} ({intermediate_hub_meta['hub_code']}), "
+            f"followed by a {int(round(intermediate_hub_meta['dist_km']))} km ({intermediate_hub_meta['hours']}h) connecting Bus or Cab to {dest.title()}."
+        )
+    elif not dst_hub["has_railway"]:
         dst_station_label = f"{dst_hub['nearest_station_name']} ({dst_hub['nearest_station_code']}) — {dst_hub['rail_dist_km']} km to {dest.title()}"
         location_notice = f"Notice: {dest.title()} does not have an active railway station. Train arrives at {dst_hub['nearest_station_name']} ({dst_hub['nearest_station_code']}), followed by a {dst_hub['rail_dist_km']} km road transfer ({dst_hub['rail_transfer_hours']}h drive)."
     else:
@@ -740,23 +1090,27 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
     conn_bus = dst_hub.get("connecting_bus")
     loc_shuttle = dst_hub.get("local_shuttle")
 
-    # If this schedule is a 2-train connecting alternative:
-    if selected_sched.get("is_connecting") and selected_sched.get("connecting_legs"):
+    # If this schedule is an intermediate-hub or 2-train connecting alternative:
+    if selected_sched.get("is_intermediate_hub") and selected_sched.get("connecting_legs"):
         multimodal_legs = list(selected_sched["connecting_legs"])
-        # Add road transfer from terminal station to stay
-        road_transfer = {
-            "leg_type": "shuttle",
-            "leg_title": f"Mountain Transfer to {dest.title()} Stay",
-            "operator": "Scenic Mountain Cab / Ghat Bus",
-            "from_point": f"{dst_hub['nearest_station_name']}",
-            "to_point": f"{dest.title()} Homestay / Resort Gate",
-            "departure": selected_sched["arrival"].split()[0],
-            "arrival": "Doorstep",
-            "duration": f"{dst_hub.get('rail_transfer_hours', 2.0)}h",
-            "fare_per_seat": dst_hub.get("rail_transfer_cab_cost", 1200) // max(1, travelers)
-        }
-        multimodal_legs.append(road_transfer)
-        total_combined_fare += road_transfer["fare_per_seat"]
+        total_combined_fare += int(selected_sched.get("transfer_bus_fare") or 0)
+    elif selected_sched.get("is_connecting") and selected_sched.get("connecting_legs"):
+        multimodal_legs = list(selected_sched["connecting_legs"])
+        if not dst_hub["has_railway"]:
+            # Add road transfer from terminal station to stay
+            road_transfer = {
+                "leg_type": "shuttle",
+                "leg_title": f"Mountain Transfer to {dest.title()} Stay",
+                "operator": "Scenic Mountain Cab / Ghat Bus",
+                "from_point": f"{dst_hub['nearest_station_name']}",
+                "to_point": f"{dest.title()} Homestay / Resort Gate",
+                "departure": selected_sched["arrival"].split()[0],
+                "arrival": "Doorstep",
+                "duration": f"{dst_hub.get('rail_transfer_hours', 2.0)}h",
+                "fare_per_seat": dst_hub.get("rail_transfer_cab_cost", 1200) // max(1, travelers)
+            }
+            multimodal_legs.append(road_transfer)
+            total_combined_fare += road_transfer["fare_per_seat"]
 
     elif not dst_hub["has_railway"] and conn_bus:
         train_leg = {
@@ -836,7 +1190,7 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
 
         total_journey_duration = "7h 15m"
 
-    min_train_fare = min([s.get("fare_per_seat", 135) for s in schedules])
+    min_train_fare = min([s.get("fare_per_seat", 135) for s in schedules]) if schedules else selected_sched.get("fare_per_seat", fare_per_seat)
 
     rail_dist = float(dst_hub.get("rail_dist_km") or 0)
     rail_hrs = float(dst_hub.get("rail_transfer_hours") or 0)
@@ -856,6 +1210,55 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
             "hours": round(dist_km / 48.0, 1),
             "cab_cost": rail_cab or round(max(float(dist_km), 80.0) * 13.5),
             "bus_cost": max(90, round(dist_km * 2.0)),
+            "notice": location_notice
+        }
+    elif intermediate_hub_meta:
+        rail_dist = float(intermediate_hub_meta["dist_km"])
+        rail_hrs = float(intermediate_hub_meta["hours"])
+        rail_cab = int(intermediate_hub_meta["cab_cost"])
+        rail_bus = int(intermediate_hub_meta["bus_cost"])
+        interm_adj = {
+            "needed": True,
+            "fallback_only": False,
+            "mode_fallback": "intermediate_station_cab_or_bus",
+            "hub_name": intermediate_hub_meta["hub_name"],
+            "hub_code": intermediate_hub_meta["hub_code"],
+            "hub_city": intermediate_hub_meta["hub_city"],
+            "dist_km": rail_dist,
+            "hours": rail_hrs,
+            "cab_cost": rail_cab,
+            "bus_cost": rail_bus,
+            "cab_options": intermediate_hub_meta["cab_options"],
+            "bus_options": intermediate_hub_meta["bus_options"],
+            "notice": location_notice
+        }
+    elif no_direct_rail_found and not schedules:
+        location_notice = f"Notice: No direct or connecting rail corridor available between {source.title()} ({src_code}) and {dest.title()} ({dst_code}). Adjusted with overland Bus or Outstation Cab."
+        interm_adj = {
+            "needed": True,
+            "fallback_only": True,
+            "mode_fallback": "bus_or_cab",
+            "hub_name": dst_hub["nearest_station_name"],
+            "hub_code": dst_code,
+            "dist_km": round(dist_km),
+            "hours": round(dist_km / 48.0, 1),
+            "cab_cost": round(max(float(dist_km), 150.0) * 12.5 * 1.05),
+            "bus_cost": max(150, round(dist_km * 2.2)),
+            "notice": location_notice
+        }
+    elif no_direct_rail_found and selected_sched.get("is_connecting"):
+        hub_lbl = selected_sched.get("connecting_hub", dst_hub["nearest_station_name"])
+        location_notice = f"Notice: No direct train operates between {source.title()} ({src_code}) and {dest.title()} ({dst_code}). Adjusted with 2-train connecting route via {hub_lbl}."
+        interm_adj = {
+            "needed": True,
+            "fallback_only": False,
+            "mode_fallback": "two_train_interchange",
+            "hub_name": hub_lbl,
+            "hub_code": dst_code,
+            "dist_km": 0,
+            "hours": 0,
+            "cab_cost": 0,
+            "bus_cost": 0,
             "notice": location_notice
         }
     elif not dst_hub["has_railway"]:
@@ -904,13 +1307,17 @@ def fetch_railway_ai_fares(source: str, dest: str, dist_km: float, travelers: in
         "schedules": schedules,
         "multimodal_legs": multimodal_legs,
         "location_notice": location_notice,
-        "has_direct_hub": dst_hub["has_railway"] and not same_rail_hub,
-        "nearest_station_name": dst_hub["nearest_station_name"],
-        "nearest_station_code": dst_code,
+        "has_direct_hub": dst_hub["has_railway"] and not same_rail_hub and not no_direct_rail_found,
+        "nearest_station_name": intermediate_hub_meta["hub_name"] if intermediate_hub_meta else dst_hub["nearest_station_name"],
+        "nearest_station_code": intermediate_hub_meta["hub_code"] if intermediate_hub_meta else dst_code,
         "rail_dist_km": rail_dist,
         "rail_transfer_hours": rail_hrs,
         "rail_transfer_cab_cost": rail_cab,
         "connecting_bus_fare": rail_bus,
         "intermediate_adjustment": interm_adj,
-        "details_summary": f"{selected_sched['train_name']} + Connecting Bus · Reaches {dest.title()} @ {final_arrival_time}"
+        "details_summary": (
+            f"{selected_sched['train_name']} via {intermediate_hub_meta['hub_city']} + Cab/Bus · Reaches {dest.title()}"
+            if intermediate_hub_meta
+            else f"{selected_sched['train_name']} + Connecting Bus · Reaches {dest.title()} @ {final_arrival_time}"
+        )
     }

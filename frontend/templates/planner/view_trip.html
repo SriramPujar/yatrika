@@ -693,7 +693,7 @@
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-2xl p-2" id="bookingDropdownMenu" aria-labelledby="btnBookStaysTransit" style="min-width: 280px; border-radius: 14px; border: 1.5px solid #E2E8F0;">
               <li class="dropdown-header text-uppercase fw-bold text-muted small px-3 py-1">Hotels &amp; Stays</li>
-              {% for h_link in (booking_links.hotels if booking_links else [])[:3] %}
+              {% for h_link in (booking_links.hotels if booking_links else [])[:6] %}
               <li>
                 <a class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 rounded-2" href="{{ h_link.url }}" target="_blank" rel="noopener noreferrer">
                   <span><i class="bi {{ h_link.icon }} me-2 text-primary"></i>{{ h_link.name }}</span>
@@ -755,6 +755,7 @@
                 </li>
                 {% endfor %}
                 {% endif %}
+              {% endif %}
               {% if booking_links and booking_links.intermediate and booking_links.intermediate.needed and booking_links.intermediate.links %}
                 <li><hr class="dropdown-divider my-1"></li>
                 <li class="dropdown-header text-uppercase fw-bold text-warning-emphasis small px-3 py-1">Connecting Bus &amp; Cab Adjustment</li>
@@ -767,7 +768,6 @@
                   </a>
                 </li>
                 {% endfor %}
-              {% endif %}
               {% endif %}
               {% endif %}
             </ul>
@@ -800,7 +800,7 @@
           </span>
         </div>
         <div class="mt-2 pt-2 border-top d-flex gap-2 flex-wrap">
-          {% for h_link in (booking_links.hotels if booking_links else [])[:3] %}
+          {% for h_link in (booking_links.hotels if booking_links else [])[:6] %}
           <a href="{{ h_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm {% if loop.first %}btn-primary text-white fw-bold{% else %}btn-outline-primary fw-semibold{% endif %} py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
             <i class="bi {{ h_link.icon }} me-1"></i>Book on {{ h_link.name }}
           </a>
@@ -834,7 +834,7 @@
         <div class="mt-2 pt-2 border-top d-flex gap-2 flex-wrap">
           {% if 'TRAIN' in t_mode or 'RAIL' in t_mode %}
             {% if booking_links and booking_links.trains %}
-              {% for t_link in booking_links.trains[:2] %}
+              {% for t_link in booking_links.trains[:3] %}
               <a href="{{ t_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success text-white fw-bold py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
                 <i class="bi {{ t_link.icon }} me-1"></i>Book Train ({{ t_link.name }})
               </a>
@@ -842,7 +842,7 @@
             {% endif %}
           {% elif 'BUS' in t_mode or 'KSRTC' in t_mode %}
             {% if booking_links and booking_links.buses %}
-              {% for b_link in booking_links.buses[:2] %}
+              {% for b_link in booking_links.buses[:3] %}
               <a href="{{ b_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger text-white fw-bold py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
                 <i class="bi {{ b_link.icon }} me-1"></i>Book Bus ({{ b_link.name }})
               </a>
@@ -850,7 +850,7 @@
             {% endif %}
           {% elif 'FLIGHT' in t_mode or 'AIR' in t_mode %}
             {% if booking_links and booking_links.flights %}
-              {% for f_link in booking_links.flights[:2] %}
+              {% for f_link in booking_links.flights[:3] %}
               <a href="{{ f_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-info text-white fw-bold py-1 px-3 rounded-pill" style="font-size: 0.75rem;">
                 <i class="bi {{ f_link.icon }} me-1"></i>Book Flight ({{ f_link.name }})
               </a>
@@ -1618,7 +1618,7 @@
           {% endif %}
           <div class="d-flex gap-2 flex-wrap mt-3 pt-2 border-top align-items-center">
             <span class="small fw-bold text-muted me-1"><i class="bi bi-box-arrow-up-right me-1"></i>Book Direct:</span>
-            {% for h_link in (booking_links.hotels if booking_links else [])[:3] %}
+            {% for h_link in (booking_links.hotels if booking_links else [])[:6] %}
             <a href="{{ h_link.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm {% if loop.first %}btn-primary text-white fw-bold{% else %}btn-outline-primary fw-semibold{% endif %} rounded-pill px-3 py-1">
               <i class="bi {{ h_link.icon }} me-1"></i>{{ h_link.provider }}
             </a>

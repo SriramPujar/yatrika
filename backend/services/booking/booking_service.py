@@ -44,8 +44,20 @@ CITY_TO_STATION: Dict[str, str] = {
     "mangalore": "MAQ", "mangaluru": "MAQ",
     "kannur": "CAN",
     "udupi": "UD",
-    "hampi": "HPT", "hospet": "HPT",
-    "hubli": "UBL", "hubballi": "UBL", "dharwad": "DWR"
+    "hampi": "HPT", "hospet": "HPT", "hosapete": "HPT",
+    "hubli": "UBL", "hubballi": "UBL", "dharwad": "DWR",
+    "ballari": "BAY", "bellary": "BAY",
+    "kalaburagi": "KLBG", "gulbarga": "KLBG",
+    "vijayapura": "BJP", "bijapur": "BJP",
+    "gadag": "GDG", "davangere": "DVG", "davanagere": "DVG",
+    "shivamogga": "SMET", "shimoga": "SMET",
+    "tumakuru": "TK", "tumkur": "TK",
+    "hassan": "HAS", "chitradurga": "CTA", "koppal": "KBL",
+    "raichur": "RC", "bagalkot": "BGK", "bidar": "BIDR",
+    "karwar": "KAWR", "haveri": "HVR", "mandya": "MYA",
+    "puri": "PURI", "bhubaneswar": "BBS", "bhubaneshwar": "BBS",
+    "cuttack": "CTC", "vijayawada": "BZA", "visakhapatnam": "VSKP", "vizag": "VSKP",
+    "nagpur": "NGP", "patna": "PNBE", "guwahati": "GHY", "ranchi": "RNC", "bhopal": "BPL",
 }
 
 
@@ -74,15 +86,23 @@ CITY_TO_AIRPORT: Dict[str, str] = {
     "kannur": "CNN",
     "hubli": "HBX", "hubballi": "HBX",
     "belgaum": "IXG", "belagavi": "IXG",
-    "hampi": "VDY", "hospet": "VDY", "bellary": "VDY"
+    "hampi": "VDY", "hospet": "VDY", "bellary": "VDY", "ballari": "VDY",
+    "kalaburagi": "GBI", "gulbarga": "GBI",
+    "shivamogga": "RQY", "shimoga": "RQY",
+    "bidar": "IXX",
+    "bhubaneswar": "BBI", "bhubaneshwar": "BBI", "puri": "BBI",
+    "vijayawada": "VGA", "visakhapatnam": "VTZ", "vizag": "VTZ",
+    "nagpur": "NAG", "patna": "PAT", "guwahati": "GAU", "ranchi": "IXR", "bhopal": "BHO",
 }
 
 
 def get_airport_code(city_name: str, default: str = "") -> str:
     """Resolve city to nearest Airport IATA code using dictionary and location hub resolver."""
-    clean = str(city_name or "").strip().lower()
+    clean = re.sub(r"\s*\([^)]*\)", "", str(city_name or "").strip().lower()).split(",")[0].strip()
+    if clean in CITY_TO_AIRPORT:
+        return CITY_TO_AIRPORT[clean]
     for k, v in CITY_TO_AIRPORT.items():
-        if k in clean:
+        if re.search(rf"\b{re.escape(k)}\b", clean):
             return v
     try:
         from backend.services.transit.location_resolver import resolve_location_hubs
@@ -95,11 +115,20 @@ def get_airport_code(city_name: str, default: str = "") -> str:
 
 
 def get_station_code(city_name: str, default: str = "") -> str:
-    """Resolve city to nearest Indian Railway station code using dictionary and location hub resolver."""
-    clean = str(city_name or "").strip().lower()
+    """Resolve city to nearest Indian Railway station code using dictionary and rail graph resolver."""
+    clean = re.sub(r"\s*\([^)]*\)", "", str(city_name or "").strip().lower()).split(",")[0].strip()
+    if clean in CITY_TO_STATION:
+        return CITY_TO_STATION[clean]
     for k, v in CITY_TO_STATION.items():
-        if k in clean:
+        if re.search(rf"\b{re.escape(k)}\b", clean):
             return v
+    try:
+        from backend.services.transit.rail_network import resolve_city_station
+        st = resolve_city_station(clean)
+        if st and st.get("code"):
+            return str(st["code"])
+    except Exception:
+        pass
     try:
         from backend.services.transit.location_resolver import resolve_location_hubs
         hub = resolve_location_hubs(clean)
@@ -114,9 +143,13 @@ REDBUS_CITY_SLUGS: Dict[str, str] = {
     "bengaluru": "bangalore", "bangalore": "bangalore",
     "mysuru": "mysore", "mysore": "mysore",
     "mangaluru": "mangalore", "mangalore": "mangalore",
-    "hubballi": "hubli", "hubli": "hubli",
-    "belagavi": "belgaum", "belgaum": "belgaum",
-    "shivamogga": "shimoga", "shimoga": "shimoga",
+    "hubballi": "hubballi", "hubli": "hubballi",
+    "ballari": "ballari", "bellary": "ballari",
+    "belagavi": "belagavi", "belgaum": "belagavi",
+    "shivamogga": "shivamogga", "shimoga": "shivamogga",
+    "kalaburagi": "kalaburagi", "gulbarga": "kalaburagi",
+    "vijayapura": "vijayapura", "bijapur": "vijayapura",
+    "tumakuru": "tumakuru", "tumkur": "tumakuru",
     "coorg": "madikeri", "madikeri": "madikeri", "kodagu": "madikeri",
     "hampi": "hospet", "hospet": "hospet", "hosapete": "hospet",
     "thiruvananthapuram": "trivandrum", "trivandrum": "trivandrum",
@@ -127,7 +160,46 @@ REDBUS_CITY_SLUGS: Dict[str, str] = {
     "panaji": "goa", "madgaon": "goa", "goa": "goa",
     "chikmagalur": "chikmagalur", "chikkamagaluru": "chikmagalur",
     "kalasa": "kalasa", "samse": "kalasa", "kudremukh": "kalasa",
+    "bhubaneswar": "bhubaneswar", "bhubaneshwar": "bhubaneswar",
+    "puri": "puri",
+    "visakhapatnam": "visakhapatnam", "vishakhapatnam": "visakhapatnam", "vizag": "visakhapatnam",
+    "vijayawada": "vijayawada",
 }
+
+_REDBUS_DISPLAY_NAME: Dict[str, str] = {
+    "bangalore": "Bangalore",
+    "mysore": "Mysore",
+    "mangalore": "Mangalore",
+    "hubballi": "Hubballi",
+    "ballari": "Ballari",
+    "belagavi": "Belagavi",
+    "shivamogga": "Shivamogga",
+    "kalaburagi": "Kalaburagi",
+    "vijayapura": "Vijayapura",
+    "tumakuru": "Tumakuru",
+    "madikeri": "Madikeri",
+    "hospet": "Hospet",
+    "trivandrum": "Trivandrum",
+    "calicut": "Kozhikode",
+}
+
+
+def _build_redbus_url(
+    src_city: str,
+    dst_city: str,
+    date_dd_mm_yyyy: str,
+    date_dd_mon_yyyy: str,
+) -> str:
+    """Build canonical RedBus route URL with prefilled city names and travel date."""
+    s_slug = get_city_slug(src_city, default="bangalore")
+    d_slug = get_city_slug(dst_city, default="madikeri")
+    s_disp = _REDBUS_DISPLAY_NAME.get(s_slug, re.sub(r"\s*\([^)]*\)", "", str(src_city or "")).split(",")[0].strip() or s_slug.title())
+    d_disp = _REDBUS_DISPLAY_NAME.get(d_slug, re.sub(r"\s*\([^)]*\)", "", str(dst_city or "")).split(",")[0].strip() or d_slug.title())
+    return (
+        f"https://www.redbus.in/bus-tickets/{quote_plus(s_slug)}-to-{quote_plus(d_slug)}"
+        f"?fromCityName={quote_plus(s_disp)}&toCityName={quote_plus(d_disp)}"
+        f"&onward={quote_plus(date_dd_mon_yyyy)}&DOJ={quote_plus(date_dd_mm_yyyy)}"
+    )
 
 
 def _extract_hub_city(hub_name: str, fallback: str = "Bengaluru") -> str:
@@ -355,6 +427,20 @@ def _clean_city(city_str: str, default: str = "Bengaluru") -> str:
         "hosapete": "Hampi",
         "hubli": "Hubli",
         "hubballi": "Hubli",
+        "ballari": "Ballari",
+        "bellary": "Ballari",
+        "kalaburagi": "Kalaburagi",
+        "gulbarga": "Kalaburagi",
+        "vijayapura": "Vijayapura",
+        "bijapur": "Vijayapura",
+        "gadag": "Gadag",
+        "davangere": "Davangere",
+        "belagavi": "Belagavi",
+        "belgaum": "Belagavi",
+        "shivamogga": "Shivamogga",
+        "shimoga": "Shivamogga",
+        "tumakuru": "Tumakuru",
+        "tumkur": "Tumakuru",
         "coorg": "Coorg",
         "madikeri": "Coorg",
         "kodagu": "Coorg",
@@ -395,7 +481,14 @@ def _clean_city(city_str: str, default: str = "Bengaluru") -> str:
         "amritsar": "Amritsar",
         "udaipur": "Udaipur",
         "jaisalmer": "Jaisalmer",
-        "jodhpur": "Jodhpur"
+        "jodhpur": "Jodhpur",
+        "puri": "Puri",
+        "bhubaneswar": "Bhubaneswar",
+        "bhubaneshwar": "Bhubaneswar",
+        "vijayawada": "Vijayawada",
+        "visakhapatnam": "Visakhapatnam",
+        "vishakhapatnam": "Visakhapatnam",
+        "vizag": "Visakhapatnam",
     }
     for kw, canon in city_map.items():
         if re.search(rf"\b{re.escape(kw)}\b", low):
@@ -443,6 +536,10 @@ def normalize_place_key(place_str: str) -> str:
         "ernakulam": "kochi",
         "hubballi": "hubli",
         "hubli": "hubli",
+        "ballari": "ballari",
+        "bellary": "ballari",
+        "kalaburagi": "kalaburagi",
+        "gulbarga": "kalaburagi",
         "mangaluru": "mangalore",
         "mangalore": "mangalore",
         "belagavi": "belgaum",
@@ -460,6 +557,9 @@ def normalize_place_key(place_str: str) -> str:
         "banaras": "varanasi",
         "madgaon": "goa",
         "goa": "goa",
+        "bhubaneswar": "bhubaneswar",
+        "bhubaneshwar": "bhubaneswar",
+        "puri": "puri",
     }
     key = re.sub(r"\s*\([^)]*\)", "", cleaned).split(",")[0].strip().lower()
     return alias_groups.get(key, key)
@@ -507,11 +607,11 @@ def build_hotel_deep_links(
 ) -> Dict[str, Any]:
     """
     Build direct booking links ONLY for providers verified/available for the given hotel.
-    Prefills exact checkin/checkout dates and guests without generating dead Booking.com
-    or broken MakeMyTrip query buttons for properties that aren't available there.
+    Supports Booking.com, MakeMyTrip, Agoda, Goibibo, EaseMyTrip, ClearTrip, Yatra,
+    Expedia, and Google Hotels (with entity-level deep links where discovered).
     """
     from backend.services.booking.verified_hotels import get_hotel_available_providers
-    from backend.services.booking.live_pricing import canonical_google_hotel_query
+    from backend.services.booking.live_pricing import canonical_google_hotel_query, OTA_PROVIDER_CATALOG
 
     dest_city = _clean_city(city, default="Coorg")
     try:
@@ -530,7 +630,10 @@ def build_hotel_deep_links(
     checkout_mmddyyyy = end_d.strftime("%m%d%Y")
 
     clean_name = re.sub(r"\s*\([^)]*\)", "", str(hotel_name or "").strip()).strip()
-    if clean_name:
+    is_city_directory = isinstance(hotel_dict, dict) and bool(hotel_dict.get("google_hotels_query"))
+    if is_city_directory:
+        search_query = f"{dest_city}"
+    elif clean_name:
         if dest_city.lower() in clean_name.lower():
             search_query = clean_name
         else:
@@ -539,28 +642,51 @@ def build_hotel_deep_links(
         search_query = dest_city
 
     available_providers = get_hotel_available_providers(clean_name, dest_city, hotel_dict=hotel_dict)
-    google_query = canonical_google_hotel_query(clean_name, dest_city)
+    live_ota = (hotel_dict.get("live_ota_links") or {}) if isinstance(hotel_dict, dict) else {}
 
-    google_url = (
-        f"https://www.google.com/travel/search"
-        f"?q={quote_plus(google_query + (' hotels' if not clean_name else ''))}&dates={checkin_iso},{checkout_iso}&curr=INR&gl=in"
-    )
+    # Google Hotels URL: prefer exact verified entity URL or explicit city query
+    entity_url = str(hotel_dict.get("google_entity_url") or "").strip() if isinstance(hotel_dict, dict) else ""
+    if entity_url and "google.com/travel/hotels/entity/" in entity_url:
+        google_url = entity_url
+        if "dates=" not in google_url:
+            google_url += ("&" if "?" in google_url else "?") + f"dates={checkin_iso},{checkout_iso}"
+        if "curr=" not in google_url:
+            google_url += "&curr=INR&gl=in"
+    elif is_city_directory:
+        google_url = (
+            f"https://www.google.com/travel/search"
+            f"?q={quote_plus(str(hotel_dict.get('google_hotels_query')))}&dates={checkin_iso},{checkout_iso}&curr=INR&gl=in"
+        )
+    else:
+        google_query = canonical_google_hotel_query(clean_name, dest_city)
+        google_url = (
+            f"https://www.google.com/travel/search"
+            f"?q={quote_plus(google_query + (' hotels' if not clean_name else ''))}&dates={checkin_iso},{checkout_iso}&curr=INR&gl=in"
+        )
 
     booking_url = (
-        f"https://www.booking.com/searchresults.html"
-        f"?ss={quote_plus(search_query)}"
-        f"&checkin={checkin_iso}&checkout={checkout_iso}"
-        f"&group_adults={guests_count}&no_rooms=1"
+        live_ota.get("booking_com")
+        or (
+            f"https://www.booking.com/searchresults.html"
+            f"?ss={quote_plus(search_query)}"
+            f"&checkin={checkin_iso}&checkout={checkout_iso}"
+            f"&group_adults={guests_count}&no_rooms=1"
+        )
     ) if "booking_com" in available_providers else None
 
     mmt_url = (
-        hotel_dict.get("makemytrip_url")
-        if (isinstance(hotel_dict, dict) and hotel_dict.get("makemytrip_url") and "makemytrip" in available_providers)
+        (
+            live_ota.get("makemytrip")
+            or (hotel_dict.get("makemytrip_url") if isinstance(hotel_dict, dict) else None)
+        )
+        if "makemytrip" in available_providers
         else None
     )
 
     display_name = clean_name or dest_city
     providers_list: List[Dict[str, str]] = []
+    added_keys = set()
+
     if booking_url:
         providers_list.append({
             "provider": "Booking.com",
@@ -570,6 +696,8 @@ def build_hotel_deep_links(
             "badge": "Verified & Direct",
             "icon": "bi-building"
         })
+        added_keys.add("booking_com")
+
     providers_list.append({
         "provider": "Google Hotels",
         "name": "Google Hotels",
@@ -578,6 +706,8 @@ def build_hotel_deep_links(
         "badge": "Live Rates",
         "icon": "bi-google"
     })
+    added_keys.add("google_hotels")
+
     if mmt_url:
         providers_list.append({
             "provider": "MakeMyTrip",
@@ -587,13 +717,34 @@ def build_hotel_deep_links(
             "badge": "Verified Listing",
             "icon": "bi-box-arrow-up-right"
         })
+        added_keys.add("makemytrip")
+
+    for p_key, _, p_label, p_icon, p_badge in OTA_PROVIDER_CATALOG:
+        if p_key in added_keys or p_key not in available_providers:
+            continue
+        p_url = live_ota.get(p_key)
+        if p_url:
+            providers_list.append({
+                "provider": p_label,
+                "name": p_label,
+                "url": p_url,
+                "label": f"Book {display_name} on {p_label}",
+                "badge": p_badge,
+                "icon": p_icon,
+            })
+            added_keys.add(p_key)
 
     return {
         "booking_com": booking_url,
         "primary_url": providers_list[0]["url"],
         "google_hotels": google_url,
         "makemytrip": mmt_url,
-        "agoda": None,
+        "agoda": live_ota.get("agoda") if "agoda" in added_keys else None,
+        "goibibo": live_ota.get("goibibo") if "goibibo" in added_keys else None,
+        "easemytrip": live_ota.get("easemytrip") if "easemytrip" in added_keys else None,
+        "cleartrip": live_ota.get("cleartrip") if "cleartrip" in added_keys else None,
+        "yatra": live_ota.get("yatra") if "yatra" in added_keys else None,
+        "expedia": live_ota.get("expedia") if "expedia" in added_keys else None,
         "available_providers": available_providers,
         "providers": providers_list,
         "hotel_name": display_name,
@@ -627,7 +778,7 @@ def get_trip_booking_dates(trip: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def attach_hotel_booking_links(hotels: Any, trip: Dict[str, Any]) -> Any:
-    """Attaches prefilled booking_links to all hotel dicts across all tiers and syncs live Google Hotels pricing."""
+    """Syncs live prices + OTA availability first, then attaches verified prefilled booking_links."""
     if not hotels:
         return hotels
     city = trip.get("destination", "Coorg") if isinstance(trip, dict) else "Coorg"
@@ -638,6 +789,15 @@ def attach_hotel_booking_links(hotels: Any, trip: Dict[str, Any]) -> Any:
 
     from backend.services.booking.verified_hotels import sanitize_hotel_dict
     from backend.services.booking.live_pricing import enrich_hotels_with_live_prices
+
+    s_d, e_d, _ = _parse_dates(trip if isinstance(trip, dict) else {})
+    enrich_hotels_with_live_prices(
+        hotels,
+        city=_clean_city(city, default="Coorg"),
+        checkin_iso=s_d.isoformat(),
+        checkout_iso=e_d.isoformat(),
+        guests=int(guests or 2),
+    )
 
     def _enrich_h(h, index=0):
         if isinstance(h, dict) and "name" in h:
@@ -664,8 +824,6 @@ def attach_hotel_booking_links(hotels: Any, trip: Dict[str, Any]) -> Any:
         for i in range(len(hotels)):
             hotels[i] = _enrich_h(hotels[i], index=i)
 
-    s_d, e_d, _ = _parse_dates(trip if isinstance(trip, dict) else {})
-    enrich_hotels_with_live_prices(hotels, city=_clean_city(city, default="Coorg"), checkin_iso=s_d.isoformat(), checkout_iso=e_d.isoformat())
     return hotels
 
 
@@ -756,7 +914,44 @@ def build_booking_links(trip: Dict[str, Any], hotel_name: Optional[str] = None) 
         )
         no_rail_high_altitude = ("leh", "ladakh", "manali", "kullu", "spiti", "kasol", "gangtok", "shillong", "cherrapunji")
 
-        # ── 2. Train Deep Links (Valid rail hubs only; omit duplicates) ──────
+        def _dedupe_links(links: List[Dict[str, Any]], exclude: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+            """Deduplicate booking links by (provider, url) and (provider, pickup, dropoff)."""
+            seen_urls = set()
+            seen_routes = set()
+            for ex in (exclude or []):
+                u = str(ex.get("url") or "").strip()
+                p = str(ex.get("provider") or "").strip().lower()
+                if u:
+                    seen_urls.add((p, u))
+                pk = str(ex.get("pickup") or "").strip().lower()
+                dp = str(ex.get("dropoff") or "").strip().lower()
+                if p and pk and dp:
+                    seen_routes.add((p, pk, dp))
+
+            out: List[Dict[str, Any]] = []
+            for item in (links or []):
+                if not isinstance(item, dict):
+                    continue
+                u = str(item.get("url") or "").strip()
+                p = str(item.get("provider") or "").strip().lower()
+                pk = str(item.get("pickup") or "").strip().lower()
+                dp = str(item.get("dropoff") or "").strip().lower()
+                url_key = (p, u)
+                route_key = (p, pk, dp) if (p and pk and dp) else None
+                if u and url_key in seen_urls:
+                    continue
+                if route_key and route_key in seen_routes:
+                    continue
+                if u:
+                    seen_urls.add(url_key)
+                if route_key:
+                    seen_routes.add(route_key)
+                out.append(item)
+            return out
+
+        hotel_links = _dedupe_links(hotel_links)
+
+        # ── 2. Train Deep Links (Valid rail hubs only; intermediate-hub aware; omit duplicates) ──────
         src_stn = get_station_code(src_city)
         dest_stn = get_station_code(dest_city)
         train_links: List[Dict[str, str]] = []
@@ -767,32 +962,130 @@ def build_booking_links(trip: Dict[str, Any], hotel_name: Optional[str] = None) 
             or not dest_stn
             or src_stn == dest_stn
         )
+        rail_intermediate_hub = None
         if not rail_disconnected:
-            confirmtkt_url = (
-                f"https://www.confirmtkt.com/rbooking-d/trains/from/{quote_plus(src_stn)}/to/{quote_plus(dest_stn)}/{date_dd_mm_yyyy}"
-            )
             irctc_url = "https://www.irctc.co.in/nget/train-search"
             dest_has_direct_rail = dst_hub.get("has_railway", True)
-            train_links = [
-                {
-                    "provider": "ConfirmTkt",
-                    "name": "ConfirmTkt",
-                    "url": confirmtkt_url,
-                    "label": f"Search Trains ({src_stn} → {dest_stn})",
-                    "badge": f"{src_stn} ➔ {dest_stn}" + ("" if dest_has_direct_rail else " (Nearest Railhead)"),
-                    "icon": "bi-ticket-detailed-fill"
-                },
-                {
-                    "provider": "IRCTC",
-                    "name": "IRCTC Official",
-                    "url": irctc_url,
-                    "label": "Book on IRCTC Official Portal",
-                    "badge": "Govt Ticket Booking",
-                    "icon": "bi-train-front-fill"
-                }
-            ]
 
-        # ── 3. Bus Deep Links (Valid bus hubs & RedBus canonical slugs only) ───
+            # Check whether a direct train exists in the Indian Railways timetable when dest has a station
+            has_direct_rail_service = True
+            if dest_has_direct_rail:
+                try:
+                    from backend.services.transit.railway_ai import VERIFIED_IRCTC_CORRIDORS
+                    from backend.services.transit.rail_network import find_direct_trains, find_intermediate_rail_hubs
+                    if (src_stn, dest_stn) not in VERIFIED_IRCTC_CORRIDORS:
+                        direct_list = find_direct_trains(src_stn, dest_stn, max_results=1)
+                        if not direct_list:
+                            has_direct_rail_service = False
+                            inter_list = find_intermediate_rail_hubs(src_stn, dest_stn, max_results=1)
+                            if inter_list:
+                                rail_intermediate_hub = inter_list[0]
+                except Exception:
+                    has_direct_rail_service = True
+
+            if rail_intermediate_hub:
+                h_code = rail_intermediate_hub["hub_code"]
+                confirmtkt_url = (
+                    f"https://www.confirmtkt.com/rbooking/trains/from/{quote_plus(src_stn)}/to/{quote_plus(h_code)}/{date_dd_mm_yyyy}"
+                )
+                railyatri_url = (
+                    f"https://www.railyatri.in/trains-between-stations/{quote_plus(src_stn)}-to-{quote_plus(h_code)}"
+                )
+                train_links = [
+                    {
+                        "provider": "ConfirmTkt",
+                        "name": "ConfirmTkt",
+                        "url": confirmtkt_url,
+                        "label": f"Search Trains ({src_stn} → {h_code})",
+                        "badge": f"{src_stn} ➔ {h_code} (Intermediate Hub)",
+                        "icon": "bi-ticket-detailed-fill"
+                    },
+                    {
+                        "provider": "RailYatri",
+                        "name": "RailYatri Trains",
+                        "url": railyatri_url,
+                        "label": f"Live Trains ({src_stn} → {h_code})",
+                        "badge": f"{src_stn} ➔ {h_code} Timetable",
+                        "icon": "bi-train-freight-front"
+                    },
+                    {
+                        "provider": "IRCTC",
+                        "name": "IRCTC Official",
+                        "url": irctc_url,
+                        "label": "Book on IRCTC Official Portal",
+                        "badge": "Govt Ticket Booking",
+                        "icon": "bi-train-front-fill"
+                    }
+                ]
+            elif has_direct_rail_service or not dest_has_direct_rail:
+                confirmtkt_url = (
+                    f"https://www.confirmtkt.com/rbooking/trains/from/{quote_plus(src_stn)}/to/{quote_plus(dest_stn)}/{date_dd_mm_yyyy}"
+                )
+                railyatri_url = (
+                    f"https://www.railyatri.in/trains-between-stations/{quote_plus(src_stn)}-to-{quote_plus(dest_stn)}"
+                )
+                train_links = [
+                    {
+                        "provider": "ConfirmTkt",
+                        "name": "ConfirmTkt",
+                        "url": confirmtkt_url,
+                        "label": f"Search Trains ({src_stn} → {dest_stn})",
+                        "badge": f"{src_stn} ➔ {dest_stn}" + ("" if dest_has_direct_rail else " (Nearest Railhead)"),
+                        "icon": "bi-ticket-detailed-fill"
+                    },
+                    {
+                        "provider": "RailYatri",
+                        "name": "RailYatri Trains",
+                        "url": railyatri_url,
+                        "label": f"Live Trains ({src_stn} → {dest_stn})",
+                        "badge": f"{src_stn} ➔ {dest_stn} Timetable",
+                        "icon": "bi-train-freight-front"
+                    },
+                    {
+                        "provider": "IRCTC",
+                        "name": "IRCTC Official",
+                        "url": irctc_url,
+                        "label": "Book on IRCTC Official Portal",
+                        "badge": "Govt Ticket Booking",
+                        "icon": "bi-train-front-fill"
+                    }
+                ]
+            else:
+                confirmtkt_url = (
+                    f"https://www.confirmtkt.com/rbooking/trains/from/{quote_plus(src_stn)}/to/{quote_plus(dest_stn)}/{date_dd_mm_yyyy}"
+                )
+                railyatri_url = (
+                    f"https://www.railyatri.in/trains-between-stations/{quote_plus(src_stn)}-to-{quote_plus(dest_stn)}"
+                )
+                train_links = [
+                    {
+                        "provider": "ConfirmTkt",
+                        "name": "ConfirmTkt",
+                        "url": confirmtkt_url,
+                        "label": f"Search Connecting Trains ({src_stn} → {dest_stn})",
+                        "badge": f"{src_stn} ➔ {dest_stn} (Connecting)",
+                        "icon": "bi-ticket-detailed-fill"
+                    },
+                    {
+                        "provider": "RailYatri",
+                        "name": "RailYatri Trains",
+                        "url": railyatri_url,
+                        "label": f"Live Trains ({src_stn} → {dest_stn})",
+                        "badge": f"{src_stn} ➔ {dest_stn} Timetable",
+                        "icon": "bi-train-freight-front"
+                    },
+                    {
+                        "provider": "IRCTC",
+                        "name": "IRCTC Official",
+                        "url": irctc_url,
+                        "label": "Book on IRCTC Official Portal",
+                        "badge": "Govt Ticket Booking",
+                        "icon": "bi-train-front-fill"
+                    }
+                ]
+        train_links = _dedupe_links(train_links)
+
+        # ── 3. Bus Deep Links (Valid bus hubs, prefilled RedBus + MakeMyTrip Bus) ───
         src_slug = get_city_slug(src_city, default="bangalore")
         dest_slug = get_city_slug(dest_city, default="madikeri")
         bus_links: List[Dict[str, str]] = []
@@ -804,11 +1097,8 @@ def build_booking_links(trip: Dict[str, Any], hotel_name: Optional[str] = None) 
             and src_slug != dest_slug
         )
         if bus_available:
-            redbus_url = (
-                f"https://www.redbus.in/bus-tickets/{quote_plus(src_slug)}-to-{quote_plus(dest_slug)}?"
-                f"DOJ={date_dd_mm_yyyy}"
-            )
-            bus_links = [
+            redbus_url = _build_redbus_url(src_city, dest_city, date_dd_mm_yyyy, date_dd_mon_yyyy)
+            bus_links = _dedupe_links([
                 {
                     "provider": "RedBus",
                     "name": "RedBus",
@@ -817,7 +1107,7 @@ def build_booking_links(trip: Dict[str, Any], hotel_name: Optional[str] = None) 
                     "badge": "State RTC & Private Sleeper",
                     "icon": "bi-bus-front-fill"
                 }
-            ]
+            ])
 
         # ── 4. Flight Deep Links (Real commercial air corridors only) ──────────
         src_air = get_airport_code(src_city)
@@ -845,7 +1135,7 @@ def build_booking_links(trip: Dict[str, Any], hotel_name: Optional[str] = None) 
                 "badge": "Live Fares" if dst_hub.get("has_airport", True) else f"To {dest_air} Airport",
                 "icon": "bi-airplane-engines-fill"
             })
-            # Only include MakeMyTrip Flights when BOTH endpoints have direct major airports on trunk distance
+            # MakeMyTrip + Skyscanner prefilled air links on commercial corridors
             if src_hub.get("has_airport", True) and dst_hub.get("has_airport", True) and dist_km >= 350:
                 mmt_flights_url = (
                     f"https://www.makemytrip.com/flight/search?"
@@ -859,11 +1149,21 @@ def build_booking_links(trip: Dict[str, Any], hotel_name: Optional[str] = None) 
                     "badge": f"{src_air} ➔ {dest_air} Direct",
                     "icon": "bi-airplane-fill"
                 })
+                sky_date = start_d.strftime("%y%m%d")
+                flight_links.append({
+                    "provider": "Skyscanner",
+                    "name": "Skyscanner Flights",
+                    "url": f"https://www.skyscanner.co.in/transport/flights/{src_air.lower()}/{dest_air.lower()}/{sky_date}/?adults={guests}",
+                    "label": f"Compare {src_air} → {dest_air} on Skyscanner",
+                    "badge": f"{src_air} ➔ {dest_air} Compare",
+                    "icon": "bi-airplane"
+                })
+        flight_links = _dedupe_links(flight_links)
 
         # ── 5. Car / Outstation Cab Deep Links (Drivable overland corridors only) ──
         cab_links: List[Dict[str, str]] = []
         if not same_place and not is_island_corridor:
-            cab_links = _build_intercity_cab_links(src_city, dest_city, dist_km)
+            cab_links = _dedupe_links(_build_intercity_cab_links(src_city, dest_city, dist_km))
 
         # ── 6. Intermediate Bus & Cab Adjustments (when no direct train / flight / bus) ──
         def _build_hub_transfer_links(hub_city: str, target_city: str, leg_dist: float,
@@ -875,38 +1175,73 @@ def build_booking_links(trip: Dict[str, Any], hotel_name: Optional[str] = None) 
                 t_links.append({
                     "provider": "RedBus",
                     "name": f"Connecting Bus ({hub_city} → {target_city})",
-                    "url": f"https://www.redbus.in/bus-tickets/{quote_plus(h_slug)}-to-{quote_plus(t_slug)}?DOJ={date_dd_mm_yyyy}",
+                    "url": _build_redbus_url(hub_city, target_city, date_dd_mm_yyyy, date_dd_mon_yyyy),
                     "label": f"Connecting Bus: {hub_city} → {target_city}",
                     "badge": f"~{int(round(leg_dist))} km · RTC / Bus" if leg_dist else "Connecting Bus",
-                    "icon": "bi-bus-front-fill"
+                    "icon": "bi-bus-front-fill",
+                    "pickup": hub_city,
+                    "dropoff": target_city,
                 })
             if not is_island_corridor and not is_same_place(hub_city, target_city):
                 badge_txt = f"~{int(round(leg_dist))} km · ₹{cab_est:,}" if (leg_dist and cab_est) else f"{hub_city} ➔ {target_city}"
                 for cl in _build_intercity_cab_links(hub_city, target_city, leg_dist or 50.0, trip_badge=badge_txt):
                     if cl["provider"] == "Google Maps Drive":
                         cl["name"] = f"Transfer Route ({hub_city} → {target_city})"
+                        cl["pickup"] = hub_city
+                        cl["dropoff"] = target_city
                     else:
                         cl["name"] = f"{cl['provider']} ({hub_city} → {target_city})"
                     t_links.append(cl)
-            return t_links
+            return _dedupe_links(t_links)
 
         intermediate_by_mode: Dict[str, Dict[str, Any]] = {}
         if not same_place and not is_island_corridor:
-            # A) Train adjustments: either no rail at destination OR rail route disconnected -> Bus/Cab
+            # A) Train adjustments: disconnected OR intermediate rail station OR no rail at destination -> Bus/Cab
             if rail_disconnected:
-                fb_train_links = list(bus_links) + list(cab_links)
+                fb_train_links = _dedupe_links(list(bus_links) + list(cab_links), exclude=train_links)
                 intermediate_by_mode["train"] = {
                     "needed": True,
                     "fallback_only": True,
                     "notice": f"No direct train operates between {src_city} and {dest_city}. Adjusted with intercity Bus & Cab options.",
                     "links": fb_train_links
                 }
+            elif rail_intermediate_hub:
+                ih_city = rail_intermediate_hub["hub_city"]
+                ih_code = rail_intermediate_hub["hub_code"]
+                ih_name = rail_intermediate_hub["hub_name"]
+                r_dist = float(rail_intermediate_hub["transfer_road_km"])
+                r_hrs = float(rail_intermediate_hub["transfer_hours"])
+                r_cab = round((max(r_dist, 45.0) * 14.0 + 180 + round(r_dist * 1.25)) * 1.05)
+                r_bus = max(60, round(r_dist * 1.85))
+                conn_links = _dedupe_links(
+                    _build_hub_transfer_links(ih_city, dest_city, r_dist, r_hrs, r_cab, dst_hub.get("has_bus", True)),
+                    exclude=train_links,
+                )
+                intermediate_by_mode["train"] = {
+                    "needed": True,
+                    "fallback_only": False,
+                    "hub_name": ih_name,
+                    "hub_code": ih_code,
+                    "hub_city": ih_city,
+                    "dist_km": r_dist,
+                    "hours": r_hrs,
+                    "cab_cost": r_cab,
+                    "bus_cost": r_bus,
+                    "notice": (
+                        f"No direct train operates between {src_city} ({src_stn}) and {dest_city} ({dest_stn}). "
+                        f"Train reaches intermediate station {ih_city} ({ih_code}), adjusted with {int(round(r_dist))} km ({r_hrs}h) connecting bus or cab."
+                    ),
+                    "links": conn_links
+                }
             elif not dst_hub.get("has_railway", True):
                 rail_hub_city = _extract_hub_city(dst_hub.get("nearest_station_name", ""), fallback=dest_city)
                 r_dist = float(dst_hub.get("rail_dist_km") or 0)
                 r_hrs = float(dst_hub.get("rail_transfer_hours") or 0)
                 r_cab = int(dst_hub.get("rail_transfer_cab_cost") or 0)
-                conn_links = _build_hub_transfer_links(rail_hub_city, dest_city, r_dist, r_hrs, r_cab, dst_hub.get("has_bus", True))
+                conn_links = _dedupe_links(
+                    _build_hub_transfer_links(rail_hub_city, dest_city, r_dist, r_hrs, r_cab, dst_hub.get("has_bus", True)),
+                    exclude=train_links,
+                )
                 intermediate_by_mode["train"] = {
                     "needed": True,
                     "fallback_only": False,
@@ -922,7 +1257,7 @@ def build_booking_links(trip: Dict[str, Any], hotel_name: Optional[str] = None) 
 
             # B) Flight adjustments: either no commercial flight corridor OR destination has no airport -> Bus/Cab
             if not flight_corridor_valid:
-                fb_flight_links = list(bus_links) + list(cab_links)
+                fb_flight_links = _dedupe_links(list(bus_links) + list(cab_links), exclude=flight_links)
                 intermediate_by_mode["flight"] = {
                     "needed": True,
                     "fallback_only": True,
@@ -934,7 +1269,10 @@ def build_booking_links(trip: Dict[str, Any], hotel_name: Optional[str] = None) 
                 a_dist = float(dst_hub.get("airport_dist_km") or 0)
                 a_hrs = float(dst_hub.get("airport_transfer_hours") or 0)
                 a_cab = int(dst_hub.get("airport_transfer_cab_cost") or 0)
-                conn_links = _build_hub_transfer_links(air_hub_city, dest_city, a_dist, a_hrs, a_cab, dst_hub.get("has_bus", True))
+                conn_links = _dedupe_links(
+                    _build_hub_transfer_links(air_hub_city, dest_city, a_dist, a_hrs, a_cab, dst_hub.get("has_bus", True)),
+                    exclude=flight_links,
+                )
                 intermediate_by_mode["flight"] = {
                     "needed": True,
                     "fallback_only": False,
@@ -950,7 +1288,7 @@ def build_booking_links(trip: Dict[str, Any], hotel_name: Optional[str] = None) 
 
             # C) Bus adjustments: if no direct bus route -> Cab (and Rail if available)
             if not bus_available:
-                fb_bus_links = list(cab_links) + list(train_links)
+                fb_bus_links = _dedupe_links(list(cab_links) + list(train_links), exclude=bus_links)
                 intermediate_by_mode["bus"] = {
                     "needed": True,
                     "fallback_only": True,

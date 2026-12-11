@@ -440,7 +440,9 @@ def api_stay_manager_search():
     else:
         data = request.args.to_dict() or {}
 
-    work_location = (data.get("work_location") or "Manyata Tech Park, Bengaluru").strip()
+    work_location = (data.get("work_location") or "").strip()
+    if not work_location:
+        return jsonify({"success": False, "error": "Please enter a workplace, office address, or city."}), 400
     tier = (data.get("tier") or "smart_corporate").strip()
     commute_pref = (data.get("commute_pref") or "short_cab").strip()
     try:
@@ -502,7 +504,9 @@ def api_stay_manager_schedule():
         calculate_commute_details, generate_work_day_schedule
     )
 
-    work_location = data.get("work_location", "Manyata Tech Park, Bengaluru")
+    work_location = (data.get("work_location") or "").strip()
+    if not work_location:
+        return jsonify({"success": False, "error": "Please enter a workplace, office address, or city."}), 400
     tier = data.get("tier", "smart_corporate")
     num_days = int(data.get("num_days", 3))
     start_date = data.get("start_date")

@@ -110,6 +110,25 @@ def fetch_rideshare_vehicles_api():
         return jsonify({"error": f"Rideshare vehicle fetch failed: {str(e)}"}), 500
 
 
+@planner_bp.route("/api/booking-links", methods=["GET", "POST"])
+def api_booking_links():
+    """Return fully prefilled multi-OTA deep links for hotels, buses, trains, flights, and cabs."""
+    payload = request.get_json(silent=True) if request.method == "POST" else request.args.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+    trip_input = {
+        "source": payload.get("source") or "",
+        "destination": payload.get("destination") or payload.get("dest") or "Coorg",
+        "transport": payload.get("transport") or payload.get("mode") or "train",
+        "start_date": payload.get("start_date") or "",
+        "end_date": payload.get("end_date") or "",
+        "num_days": payload.get("num_days") or 3,
+        "num_travelers": payload.get("num_travelers") or payload.get("travelers") or 2,
+        "stay_name": payload.get("stay_name") or payload.get("hotel_name") or "",
+    }
+    return jsonify(build_booking_links(trip_input, hotel_name=trip_input["stay_name"] or None))
+
+
 @planner_bp.route("/api/stays/search", methods=["GET"])
 def search_stays_api():
     """Search verified accommodations / base camps with live Google Hotels pricing & provider filtering."""
@@ -183,136 +202,62 @@ def search_stays_api():
             }
         ]
     else:
-        # 1. Check verified commercial catalog first
-        from backend.services.booking.verified_hotels import get_verified_hotels_for_destination
-        catalog = get_verified_hotels_for_destination(dest_lower)
+        # Unified city-scoped verified + live + deduplicated CSV hotel discovery
+        from backend.services.booking.verified_hotels import discover_verified_hotels_for_city
         dest_lat, dest_lon = resolve_destination_coords(dest)
-        if catalog:
-            all_stays = []
-            if catalog.get("base_camp"):
-                all_stays.append(catalog["base_camp"])
-            all_stays.extend(catalog.get("budget_hotels", []))
-            all_stays.extend(catalog.get("mid_range_hotels", []))
-            all_stays.extend(catalog.get("luxury_hotels", []))
-            for idx, s in enumerate(all_stays[:6]):
-                matched.append({
-                    "id": f"stay_verified_{idx+1}",
-                    "name": s["name"],
-                    "type": s.get("type", "Verified Hotel"),
-                    "price_per_night": int(s.get("price_per_night", 2500)),
-                    "rating": float(s.get("rating", s.get("star_rating", 4.5))),
-                    "reviews_count": 240 + (idx * 55),
-                    "safety_score": float(s.get("safety_score", 9.5)),
-                    "latitude": s.get("latitude", dest_lat),
-                    "longitude": s.get("longitude", dest_lon),
-                    "lat": s.get("latitude", dest_lat),
-                    "lon": s.get("longitude", dest_lon),
-                    "address": s.get("address", f"{dest.title()}, India"),
-                    "pincode": s.get("pincode", ""),
-                    "amenities": s.get("amenities", ["Free WiFi", "AC", "Daily Housekeeping", "Hot Water"]),
-                    "description": s.get("description", f"Verified accommodation located in {dest.title()}."),
-                    "badge": s.get("badge", "Verified Stay"),
-                    "available_providers": s.get("available_providers"),
-                })
-    if csv_path.exists():
-        try:
-            UNVERIFIED_TERMS = [
-                "apartment", "apartments", "flat", "flats", "homestay", "home stay",
-                "farm house", "farmhouse", "dorm", "dormitory", "pg", "paying guest",
-                "sweet dream", "tent", "camp", "room only", "ashram", "dharamshala"
-            ]
-            with open(csv_path, "r", encoding="utf-8") as f:
-                r = csv.DictReader(f)
-                for row in r:
-                    city_text = row.get("city", "").lower().strip()
-                    prop_text = row.get("property_name", "").strip()
-                    clean_c = city_text.split(",")[0].strip()
-
-                    # Strict city match
-                    if dest_lower != clean_c and f"{dest_lower} " not in clean_c and f"{dest_lower}," not in clean_c:
-                        continue
-
-                    # Exclude unverified / non-commercial lodging
-                    if any(term in prop_text.lower() for term in UNVERIFIED_TERMS):
-                        continue
-
-                    try:
-                        stars = float(row.get("star_rating", 4.0) or 4.0)
-                        safety = float(row.get("safety_score", 9.0) or 9.0)
-                        price = int(float(row.get("price_per_night_inr", 2500) or 2500))
-                    except Exception:
-                        continue
-
-                    if stars < 3.0 or safety < 8.5:
-                        continue
-
-                    matched.append({
-                        "id": f"stay_{len(matched)+1}",
-                        "name": prop_text.title(),
-                        "type": row.get("tier", "Hotel").title(),
-                        "price_per_night": price,
-                        "rating": stars,
-                        "reviews_count": 180 + (len(matched) * 45),
-                        "safety_score": safety,
-                        "latitude": dest_lat,
-                        "longitude": dest_lon,
-                        "lat": dest_lat,
-                        "lon": dest_lon,
-                        "address": row.get("address", f"{dest.title()}, India"),
-                        "pincode": row.get("pincode", ""),
-                        "amenities": ["Free WiFi", "AC", "Room Service", "Daily Housekeeping"],
-                        "description": f"Verified accommodation located in {dest.title()} with verified guest safety scores.",
-                        "badge": row.get("tier", "Verified Hotel")
-                    })
-                    if len(matched) >= 6:
-                        break
-        except Exception:
-            pass
+        discovered = discover_verified_hotels_for_city(
+            dest,
+            start_date=start_date,
+            end_date=end_date,
+            limit=18,
+            min_rating=3.0,
+            min_safety=8.0,
+        )
+        for idx, s in enumerate(discovered):
+            matched.append({
+                "id": f"stay_verified_{idx+1}",
+                "name": s["name"],
+                "type": s.get("type", "Verified Hotel"),
+                "price_per_night": int(s.get("price_per_night", 2400)),
+                "rating": float(s.get("rating", s.get("star_rating", 4.3))),
+                "reviews_count": 160 + (idx * 35),
+                "safety_score": float(s.get("safety_score", 9.2)),
+                "latitude": s.get("latitude", dest_lat),
+                "longitude": s.get("longitude", dest_lon),
+                "lat": s.get("latitude", dest_lat),
+                "lon": s.get("longitude", dest_lon),
+                "address": s.get("address", f"{dest.title()}, India"),
+                "pincode": s.get("pincode", ""),
+                "amenities": s.get("amenities", ["Free WiFi", "AC", "Daily Housekeeping", "Hot Water"]),
+                "description": s.get("description", f"Verified accommodation located in {dest.title()}."),
+                "badge": s.get("badge", "Verified Stay"),
+                "available_providers": s.get("available_providers"),
+                "google_entity_url": s.get("google_entity_url", ""),
+                "makemytrip_url": s.get("makemytrip_url", ""),
+                "live_ota_links": s.get("live_ota_links"),
+                "price_source": s.get("price_source"),
+            })
 
     if not matched:
-        # Graceful fallback default stays for the destination
+        dest_lat, dest_lon = resolve_destination_coords(dest)
         matched = [
             {
-                "id": "stay_fb_1",
-                "name": f"Grand {dest.title()} Heritage Resort",
-                "type": "Resort & Spa",
-                "price_per_night": 3200,
-                "rating": 4.7,
-                "reviews_count": 340,
-                "safety_score": 9.5,
-                "address": f"Main Road, {dest.title()}, India",
-                "pincode": "570001",
-                "amenities": ["Swimming Pool", "Complimentary Breakfast", "Free High-Speed WiFi", "Mountain/City View"],
-                "description": f"Premier resort property in {dest.title()} providing authentic regional hospitality and base camp convenience.",
-                "badge": "Popular Choice"
-            },
-            {
-                "id": "stay_fb_2",
-                "name": f"{dest.title()} Nature View Homestay",
-                "type": "Boutique Homestay",
-                "price_per_night": 2100,
-                "rating": 4.8,
-                "reviews_count": 210,
-                "safety_score": 9.6,
-                "address": f"Valley View Road, {dest.title()}",
-                "pincode": "570001",
-                "amenities": ["Home Cooked Meals", "Campfire", "Balcony Views", "Local Guide"],
-                "description": f"Warm family-run homestay situated in quiet natural surroundings of {dest.title()}.",
-                "badge": "Top Rated Homestay"
-            },
-            {
-                "id": "stay_fb_3",
-                "name": f"Comfort Inn {dest.title()} Central",
-                "type": "Budget Hotel",
-                "price_per_night": 1450,
-                "rating": 4.3,
-                "reviews_count": 185,
+                "id": "stay_city_search",
+                "name": f"Explore Stays in {dest.title()}",
+                "type": "Verified City Directory",
+                "price_per_night": 2200,
+                "rating": 4.4,
+                "reviews_count": 120,
                 "safety_score": 9.1,
-                "address": f"Near Central Station, {dest.title()}",
-                "pincode": "570001",
-                "amenities": ["AC Rooms", "Free WiFi", "24/7 Front Desk", "Hot Water"],
-                "description": f"Clean and accessible central accommodation ideal for budget conscious travelers.",
-                "badge": "Best Value"
+                "latitude": dest_lat,
+                "longitude": dest_lon,
+                "lat": dest_lat,
+                "lon": dest_lon,
+                "address": f"{dest.title()}, India",
+                "amenities": ["Free WiFi", "Verified Commercial Stays", "Live Availability"],
+                "description": f"Live property search across hotels and guest houses in {dest.title()}.",
+                "badge": "City Stay Search",
+                "google_hotels_query": f"{dest.title()} hotels",
             }
         ]
 
@@ -1827,18 +1772,18 @@ def osrm_proxy():
 @planner_bp.route("/api/geocode")
 def geocode_proxy():
     """
-    Proxy for Nominatim geocoding API.
+    Proxy for Nominatim geocoding API restricted to India (countrycodes=in).
     Browsers cannot set the User-Agent header required by Nominatim's
     usage policy, so all geocoding requests are routed through here.
     """
     import requests as req
-    q     = request.args.get("q", "").strip()
+    q = request.args.get("q", "").strip()
     limit = request.args.get("limit", "8")
     if not q:
         return jsonify([])
     url = (
         "https://nominatim.openstreetmap.org/search"
-        f"?q={req.utils.quote(q)}&format=json&limit={limit}&addressdetails=1"
+        f"?q={req.utils.quote(q)}&format=json&limit={limit}&addressdetails=1&countrycodes=in"
     )
     try:
         resp = req.get(
@@ -1849,7 +1794,15 @@ def geocode_proxy():
             },
             timeout=10,
         )
-        return jsonify(resp.json() if resp.ok else [])
+        if not resp.ok:
+            return jsonify([])
+        raw_items = resp.json() or []
+        india_only = [
+            item for item in raw_items
+            if str((item.get("address") or {}).get("country_code", "")).strip().lower() == "in"
+            or "india" in str(item.get("display_name", "")).lower()
+        ]
+        return jsonify(india_only)
     except Exception:
         return jsonify([])
 

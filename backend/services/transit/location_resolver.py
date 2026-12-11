@@ -460,52 +460,119 @@ HUB_DATABASE = {
         "has_railway": False, "nearest_station_name": "Jakhalabandha Railway Station", "nearest_station_code": "JKB",
         "rail_dist_km": 42, "rail_transfer_hours": 1.1, "rail_transfer_cab_cost": 1100,
         "has_bus": True, "bus_terminal_name": "Kohora Bus Stand Kaziranga"
+    },
+
+    # --- Major Junctions, Coastal & Pilgrim Cities ---
+    "hubli": {
+        "name": "Hubli (Hubballi)",
+        "has_airport": True, "nearest_airport_name": "Hubli Airport", "nearest_airport_code": "HBX",
+        "airport_dist_km": 0, "airport_transfer_hours": 0, "airport_transfer_cab_cost": 0,
+        "has_railway": True, "nearest_station_name": "SSS Hubballi Junction", "nearest_station_code": "UBL",
+        "rail_dist_km": 0, "rail_transfer_hours": 0, "rail_transfer_cab_cost": 0,
+        "has_bus": True, "bus_terminal_name": "Hubli NWKRTC Central Bus Stand"
+    },
+    "hubballi": {
+        "name": "Hubballi (Hubli)",
+        "has_airport": True, "nearest_airport_name": "Hubli Airport", "nearest_airport_code": "HBX",
+        "airport_dist_km": 0, "airport_transfer_hours": 0, "airport_transfer_cab_cost": 0,
+        "has_railway": True, "nearest_station_name": "SSS Hubballi Junction", "nearest_station_code": "UBL",
+        "rail_dist_km": 0, "rail_transfer_hours": 0, "rail_transfer_cab_cost": 0,
+        "has_bus": True, "bus_terminal_name": "Hubli NWKRTC Central Bus Stand"
+    },
+    "dharwad": {
+        "name": "Dharwad",
+        "has_airport": False, "nearest_airport_name": "Hubli Airport", "nearest_airport_code": "HBX",
+        "airport_dist_km": 20, "airport_transfer_hours": 0.5, "airport_transfer_cab_cost": 550,
+        "has_railway": True, "nearest_station_name": "Dharwad Railway Station", "nearest_station_code": "DWR",
+        "rail_dist_km": 0, "rail_transfer_hours": 0, "rail_transfer_cab_cost": 0,
+        "has_bus": True, "bus_terminal_name": "Dharwad CBT Bus Stand"
+    },
+    "puri": {
+        "name": "Puri",
+        "has_airport": False, "nearest_airport_name": "Biju Patnaik Int'l Airport, Bhubaneswar", "nearest_airport_code": "BBI",
+        "airport_dist_km": 60, "airport_transfer_hours": 1.4, "airport_transfer_cab_cost": 1400,
+        "has_railway": True, "nearest_station_name": "Puri Railway Station", "nearest_station_code": "PURI",
+        "rail_dist_km": 0, "rail_transfer_hours": 0, "rail_transfer_cab_cost": 0,
+        "has_bus": True, "bus_terminal_name": "Puri OSRTC Bus Stand"
+    },
+    "bhubaneswar": {
+        "name": "Bhubaneswar",
+        "has_airport": True, "nearest_airport_name": "Biju Patnaik Int'l Airport", "nearest_airport_code": "BBI",
+        "airport_dist_km": 0, "airport_transfer_hours": 0, "airport_transfer_cab_cost": 0,
+        "has_railway": True, "nearest_station_name": "Bhubaneswar Railway Station", "nearest_station_code": "BBS",
+        "rail_dist_km": 0, "rail_transfer_hours": 0, "rail_transfer_cab_cost": 0,
+        "has_bus": True, "bus_terminal_name": "Baramunda ISBT Bhubaneswar"
+    },
+    "bhubaneshwar": {
+        "name": "Bhubaneswar",
+        "has_airport": True, "nearest_airport_name": "Biju Patnaik Int'l Airport", "nearest_airport_code": "BBI",
+        "airport_dist_km": 0, "airport_transfer_hours": 0, "airport_transfer_cab_cost": 0,
+        "has_railway": True, "nearest_station_name": "Bhubaneswar Railway Station", "nearest_station_code": "BBS",
+        "rail_dist_km": 0, "rail_transfer_hours": 0, "rail_transfer_cab_cost": 0,
+        "has_bus": True, "bus_terminal_name": "Baramunda ISBT Bhubaneswar"
     }
 }
 
 # Major Metropolitan Commercial Airports Mapping
 MAJOR_METRO_AIRPORTS = {
-    "bangalore": ("Kempegowda Int'l Airport", "BLR"),
-    "bengaluru": ("Kempegowda Int'l Airport", "BLR"),
-    "delhi": ("Indira Gandhi Int'l Airport", "DEL"),
-    "new delhi": ("Indira Gandhi Int'l Airport", "DEL"),
-    "mumbai": ("Chhatrapati Shivaji Maharaj Airport", "BOM"),
-    "hyderabad": ("Rajiv Gandhi Int'l Airport", "HYD"),
-    "chennai": ("Chennai Int'l Airport", "MAA"),
-    "kolkata": ("Netaji Subhash Chandra Bose Airport", "CCU"),
-    "ahmedabad": ("Sardar Vallabhbhai Patel Airport", "AMD"),
-    "pune": ("Pune Int'l Airport", "PNQ"),
-    "jaipur": ("Jaipur Int'l Airport", "JAI"),
-    "lucknow": ("Chaudhary Charan Singh Airport", "LKO"),
-    "varanasi": ("Lal Bahadur Shastri Int'l Airport", "VNS"),
-    "kochi": ("Cochin Int'l Airport", "COK"),
-    "cochin": ("Cochin Int'l Airport", "COK"),
-    "goa": ("Goa Dabolim Airport", "GOI"),
-    "madgaon": ("Goa Dabolim Airport", "GOI"),
-    "panaji": ("Manohar Int'l Airport (Mopa)", "GOX"),
-    "chandigarh": ("Shaheed Bhagat Singh Int'l Airport", "IXC"),
-    "amritsar": ("Sri Guru Ram Dass Jee Airport", "ATQ"),
-    "guwahati": ("Lokpriya Gopinath Bordoloi Airport", "GAU"),
-    "bhubaneswar": ("Biju Patnaik Int'l Airport", "BBI"),
-    "patna": ("Jay Prakash Narayan Airport", "PAT"),
-    "ranchi": ("Birsa Munda Airport", "IXR"),
-    "srinagar": ("Sheikh ul-Alam Int'l Airport", "SXR"),
-    "dehradun": ("Jolly Grant Airport", "DED"),
-    "mangalore": ("Mangalore Int'l Airport", "IXE"),
-    "mysore": ("Mysore Airport", "MYQ"),
-    "mysuru": ("Mysore Airport", "MYQ"),
-    "coimbatore": ("Coimbatore Int'l Airport", "CJB"),
-    "madurai": ("Madurai Airport", "IXM"),
-    "visakhapatnam": ("Visakhapatnam Airport", "VTZ"),
-    "vijayawada": ("Vijayawada Int'l Airport", "VGA"),
-    "tirupati": ("Tirupati Airport", "TIR"),
-    "bhopal": ("Raja Bhoj Airport", "BHO"),
-    "indore": ("Devi Ahilya Bai Holkar Airport", "IDR"),
-    "surat": ("Surat International Airport", "STV"),
-    "vadodara": ("Vadodara Airport", "BDQ"),
-    "raipur": ("Swami Vivekananda Airport", "RPR"),
-    "leh": ("Kushok Bakula Rimpochee Airport", "IXL"),
-    "agartala": ("Maharaja Bir Bikram Airport", "IXA")
+    "bangalore": ("Kempegowda Int'l Airport", "BLR", "KSR Bengaluru City Junction", "SBC"),
+    "bengaluru": ("Kempegowda Int'l Airport", "BLR", "KSR Bengaluru City Junction", "SBC"),
+    "delhi": ("Indira Gandhi Int'l Airport", "DEL", "New Delhi Railway Station", "NDLS"),
+    "new delhi": ("Indira Gandhi Int'l Airport", "DEL", "New Delhi Railway Station", "NDLS"),
+    "mumbai": ("Chhatrapati Shivaji Maharaj Airport", "BOM", "Mumbai CSMT", "CSMT"),
+    "hyderabad": ("Rajiv Gandhi Int'l Airport", "HYD", "Secunderabad Junction", "SC"),
+    "chennai": ("Chennai Int'l Airport", "MAA", "MGR Chennai Central", "MAS"),
+    "kolkata": ("Netaji Subhash Chandra Bose Airport", "CCU", "Howrah Junction", "HWH"),
+    "ahmedabad": ("Sardar Vallabhbhai Patel Airport", "AMD", "Ahmedabad Junction", "ADI"),
+    "pune": ("Pune Int'l Airport", "PNQ", "Pune Junction", "PUNE"),
+    "jaipur": ("Jaipur Int'l Airport", "JAI", "Jaipur Junction", "JP"),
+    "lucknow": ("Chaudhary Charan Singh Airport", "LKO", "Lucknow Charbagh", "LKO"),
+    "varanasi": ("Lal Bahadur Shastri Int'l Airport", "VNS", "Varanasi Junction", "BSB"),
+    "kochi": ("Cochin Int'l Airport", "COK", "Ernakulam Junction", "ERS"),
+    "cochin": ("Cochin Int'l Airport", "COK", "Ernakulam Junction", "ERS"),
+    "goa": ("Goa Dabolim Airport", "GOI", "Madgaon Junction", "MAO"),
+    "madgaon": ("Goa Dabolim Airport", "GOI", "Madgaon Junction", "MAO"),
+    "panaji": ("Manohar Int'l Airport (Mopa)", "GOX", "Madgaon Junction", "MAO"),
+    "chandigarh": ("Shaheed Bhagat Singh Int'l Airport", "IXC", "Chandigarh Junction", "CDG"),
+    "amritsar": ("Sri Guru Ram Dass Jee Airport", "ATQ", "Amritsar Junction", "ASR"),
+    "guwahati": ("Lokpriya Gopinath Bordoloi Airport", "GAU", "Guwahati Railway Station", "GHY"),
+    "bhubaneswar": ("Biju Patnaik Int'l Airport", "BBI", "Bhubaneswar Railway Station", "BBS"),
+    "bhubaneshwar": ("Biju Patnaik Int'l Airport", "BBI", "Bhubaneswar Railway Station", "BBS"),
+    "patna": ("Jay Prakash Narayan Airport", "PAT", "Patna Junction", "PNBE"),
+    "ranchi": ("Birsa Munda Airport", "IXR", "Ranchi Junction", "RNC"),
+    "srinagar": ("Sheikh ul-Alam Int'l Airport", "SXR", "Srinagar Railway Station", "SINA"),
+    "dehradun": ("Jolly Grant Airport", "DED", "Dehradun Terminal", "DDN"),
+    "mangalore": ("Mangalore Int'l Airport", "IXE", "Mangaluru Central", "MAQ"),
+    "mangaluru": ("Mangalore Int'l Airport", "IXE", "Mangaluru Central", "MAQ"),
+    "mysore": ("Mysore Airport", "MYQ", "Mysuru Junction", "MYS"),
+    "mysuru": ("Mysore Airport", "MYQ", "Mysuru Junction", "MYS"),
+    "coimbatore": ("Coimbatore Int'l Airport", "CJB", "Coimbatore Junction", "CBE"),
+    "madurai": ("Madurai Airport", "IXM", "Madurai Junction", "MDU"),
+    "visakhapatnam": ("Visakhapatnam Airport", "VTZ", "Visakhapatnam Junction", "VSKP"),
+    "vijayawada": ("Vijayawada Int'l Airport", "VGA", "Vijayawada Junction", "BZA"),
+    "tirupati": ("Tirupati Airport", "TIR", "Tirupati Main", "TPTY"),
+    "bhopal": ("Raja Bhoj Airport", "BHO", "Bhopal Junction", "BPL"),
+    "indore": ("Devi Ahilya Bai Holkar Airport", "IDR", "Indore Junction", "INDB"),
+    "surat": ("Surat International Airport", "STV", "Surat Railway Station", "ST"),
+    "vadodara": ("Vadodara Airport", "BDQ", "Vadodara Junction", "BRC"),
+    "raipur": ("Swami Vivekananda Airport", "RPR", "Raipur Junction", "R"),
+    "leh": ("Kushok Bakula Rimpochee Airport", "IXL", "Jammu Tawi", "JAT"),
+    "agartala": ("Maharaja Bir Bikram Airport", "IXA", "Agartala Railway Station", "AGTL"),
+    "hubli": ("Hubli Airport", "HBX", "Hubballi Junction", "UBL"),
+    "hubballi": ("Hubli Airport", "HBX", "Hubballi Junction", "UBL"),
+    "belgaum": ("Belagavi Airport", "IXG", "Belagavi Railway Station", "BGM"),
+    "belagavi": ("Belagavi Airport", "IXG", "Belagavi Railway Station", "BGM"),
+    "kalaburagi": ("Kalaburagi Airport", "GBI", "Kalaburagi Junction", "KLBG"),
+    "gulbarga": ("Kalaburagi Airport", "GBI", "Kalaburagi Junction", "KLBG"),
+    "shivamogga": ("Kuvempu Airport", "RQY", "Shivamogga Town", "SMET"),
+    "shimoga": ("Kuvempu Airport", "RQY", "Shivamogga Town", "SMET"),
+    "bidar": ("Bidar Airport", "IXX", "Bidar Railway Station", "BIDR"),
+    "kannur": ("Kannur Int'l Airport", "CNN", "Kannur Railway Station", "CAN"),
+    "kozhikode": ("Calicut Int'l Airport", "CCJ", "Kozhikode Railway Station", "CLT"),
+    "calicut": ("Calicut Int'l Airport", "CCJ", "Kozhikode Railway Station", "CLT"),
+    "udaipur": ("Maharana Pratap Airport", "UDR", "Udaipur City", "UDZ"),
+    "jodhpur": ("Jodhpur Airport", "JDH", "Jodhpur Junction", "JU"),
+    "jaisalmer": ("Jaisalmer Airport", "JSA", "Jaisalmer Railway Station", "JSM"),
 }
 
 
@@ -514,16 +581,39 @@ def resolve_location_hubs(city_name: str) -> dict:
     Resolve commercial airport, railway junction, and bus terminal for ANY Indian location.
     If location has no airport or railway, returns nearest verified commercial hub + transfer distance & cab cost.
     """
-    c_clean = city_name.strip().lower()
+    import re
+    c_clean = re.sub(r"\s*\([^)]*\)", "", city_name.strip().lower()).split(",")[0].strip()
 
-    # 1. Exact or partial match in comprehensive Hub Database
+    # 1. Word-boundary / exact match in comprehensive Hub Database
+    if c_clean in HUB_DATABASE:
+        return HUB_DATABASE[c_clean]
     for key, info in HUB_DATABASE.items():
-        if key in c_clean or c_clean in key:
+        if re.search(rf"\b{re.escape(key)}\b", c_clean):
             return info
 
-    # 2. Major Commercial Airport Metros
-    for key, (air_name, air_code) in MAJOR_METRO_AIRPORTS.items():
-        if key in c_clean:
+    # 2. Major Commercial Airport Metros (word-boundary match)
+    if c_clean in MAJOR_METRO_AIRPORTS:
+        air_name, air_code, rail_name, rail_code = MAJOR_METRO_AIRPORTS[c_clean]
+        return {
+            "name": city_name.title(),
+            "has_airport": True,
+            "nearest_airport_name": air_name,
+            "nearest_airport_code": air_code,
+            "airport_dist_km": 0,
+            "airport_transfer_hours": 0,
+            "airport_transfer_cab_cost": 0,
+            "has_railway": True,
+            "nearest_station_name": rail_name,
+            "nearest_station_code": rail_code,
+            "rail_dist_km": 0,
+            "rail_transfer_hours": 0,
+            "rail_transfer_cab_cost": 0,
+            "has_bus": True,
+            "bus_terminal_name": f"{city_name.title()} Central Bus Terminal"
+        }
+    for key, entry in MAJOR_METRO_AIRPORTS.items():
+        if re.search(rf"\b{re.escape(key)}\b", c_clean):
+            air_name, air_code, rail_name, rail_code = entry
             return {
                 "name": city_name.title(),
                 "has_airport": True,
@@ -533,8 +623,8 @@ def resolve_location_hubs(city_name: str) -> dict:
                 "airport_transfer_hours": 0,
                 "airport_transfer_cab_cost": 0,
                 "has_railway": True,
-                "nearest_station_name": f"{city_name.title()} Junction",
-                "nearest_station_code": city_name[:3].upper(),
+                "nearest_station_name": rail_name,
+                "nearest_station_code": rail_code,
                 "rail_dist_km": 0,
                 "rail_transfer_hours": 0,
                 "rail_transfer_cab_cost": 0,
@@ -542,18 +632,46 @@ def resolve_location_hubs(city_name: str) -> dict:
                 "bus_terminal_name": f"{city_name.title()} Central Bus Terminal"
             }
 
-    # 3. Dynamic Fallback: Query nearest hub from national datasets if available
+    # 3. Dynamic Lookup via Indian Railways Dataset (stations.json)
+    stn_name = f"{city_name.title()} Railway Station"
+    stn_code = ""
+    try:
+        from .rail_network import resolve_city_station
+        resolved = resolve_city_station(city_name)
+        if resolved:
+            stn_code = resolved["code"]
+            stn_name = f"{resolved['name'].title()} ({stn_code})" if stn_code not in resolved["name"].upper() else resolved["name"].title()
+    except Exception:
+        pass
+    if not stn_code:
+        stn_code = city_name[:4].upper() if len(city_name) >= 4 else "NDLS"
+
+    # Nearest regional commercial airport (word-boundary / city check)
+    regional_air = ("Kempegowda Int'l Airport", "BLR")
+    if any(w in c_clean for w in ("ballari", "bellary", "hospet", "hosapete", "koppal")):
+        regional_air = ("Jindal Vijayanagar Airport (VDY)", "VDY")
+    elif any(w in c_clean for w in ("gadag", "haveri", "dharwad", "karwar", "dandeli")):
+        regional_air = ("Hubli Airport (HBX)", "HBX")
+    elif any(w in c_clean for w in ("davangere", "chitradurga")):
+        regional_air = ("Kuvempu Airport, Shivamogga (RQY)", "RQY")
+    elif any(w in c_clean for w in ("bagalkot", "vijayapura", "bijapur")):
+        regional_air = ("Belagavi Airport (IXG)", "IXG")
+    elif any(w in c_clean for w in ("raichur", "yadgir")):
+        regional_air = ("Kalaburagi Airport (GBI)", "GBI")
+    elif any(x in c_clean for x in ("north", "uttar", "haryana", "punjab")):
+        regional_air = ("Indira Gandhi Int'l Airport (DEL)", "DEL")
+
     return {
         "name": city_name.title(),
         "has_airport": False,
-        "nearest_airport_name": f"Nearest Regional Airport to {city_name.title()}",
-        "nearest_airport_code": "DEL" if any(x in c_clean for x in ["north", "uttar", "haryana", "punjab"]) else "BLR",
-        "airport_dist_km": 75,
-        "airport_transfer_hours": 2.0,
-        "airport_transfer_cab_cost": 1600,
+        "nearest_airport_name": regional_air[0],
+        "nearest_airport_code": regional_air[1],
+        "airport_dist_km": 55,
+        "airport_transfer_hours": 1.4,
+        "airport_transfer_cab_cost": 1200,
         "has_railway": True,
-        "nearest_station_name": f"{city_name.title()} Railway Station",
-        "nearest_station_code": city_name[:4].upper() if len(city_name) >= 4 else "NDLS",
+        "nearest_station_name": stn_name,
+        "nearest_station_code": stn_code,
         "rail_dist_km": 0,
         "rail_transfer_hours": 0,
         "rail_transfer_cab_cost": 0,

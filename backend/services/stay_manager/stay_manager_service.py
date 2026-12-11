@@ -21,6 +21,23 @@ from backend.services.routing.osrm_client import get_osrm_client, format_duratio
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
 
+# Indian Metropolitan Cities with operational Metro Rail systems
+METRO_RAIL_CITIES = {
+    "bengaluru", "bangalore", "delhi", "new delhi", "gurugram", "gurgaon",
+    "noida", "faridabad", "ghaziabad", "mumbai", "navi mumbai", "thane",
+    "hyderabad", "secunderabad", "chennai", "kolkata", "howrah",
+    "pune", "ahmedabad", "gandhinagar", "jaipur", "kochi", "cochin",
+    "lucknow", "nagpur", "kanpur", "agra",
+}
+
+
+def has_metro_network(location_str: str) -> bool:
+    """Return True only when the city/hub is a metropolitan city with an operational metro network."""
+    low = str(location_str or "").strip().lower()
+    if not low:
+        return False
+    return any(city in low for city in METRO_RAIL_CITIES)
+
 # ── Curated Tech Parks & Major Indian Business Hubs ───────────────────────────
 WORK_HUBS_CATALOG: Dict[str, Dict[str, Any]] = {
     "manyata": {
@@ -511,17 +528,17 @@ def resolve_workplace(query: str) -> Dict[str, Any]:
 
     # 1. Match against curated WORK_HUBS_CATALOG
     for hub_key, hub_data in WORK_HUBS_CATALOG.items():
-        if hub_key in q_clean:
-            return hub_data
-        for alias in hub_data.get("aliases", []):
-            if alias in q_clean or q_clean in alias:
-                return hub_data
+        if hub_key in q_clean or any(alias in q_clean or q_clean in alias for alias in hub_data.get("aliases", [])):
+            enriched_hub = dict(hub_data)
+            enriched_hub["has_metro"] = has_metro_network(f"{hub_data.get('city', '')} {hub_data.get('state', '')}")
+            return enriched_hub
 
     # 2. General Geocoding Fallback for any Indian city / location
     coords = resolve_destination_coords(query)
     clean_title = query.strip().title() if query.strip() else "Work Location"
     resolved_city = _clean_city(query, default=clean_title)
-    
+    city_has_metro = has_metro_network(f"{resolved_city} {q_clean}")
+
     return {
         "id": f"hub_{clean_title.lower().replace(' ', '_')}",
         "name": f"{clean_title} Workplace Hub",
@@ -529,7 +546,8 @@ def resolve_workplace(query: str) -> Dict[str, Any]:
         "state": "India",
         "coords": coords,
         "aliases": [clean_title.lower()],
-        "nearest_metro": f"{clean_title} Central Transit / Local Cab Stand",
+        "has_metro": city_has_metro,
+        "nearest_metro": f"{resolved_city} Metro Station" if city_has_metro else None,
         "peak_traffic_window": "09:00 AM – 10:15 AM (City center morning commute)",
         "traffic_tip": "Allow 15–20 minutes buffer during morning hours for smooth transit.",
         "work_cafes": [
@@ -650,208 +668,109 @@ def get_nearby_business_stays(work_hub: Dict[str, Any], tier: str = "smart_corpo
                 hub_lat + (0.003 if s.get("walk_mins", 10) < 10 else 0.008),
                 hub_lon + (0.003 if s.get("walk_mins", 10) < 10 else 0.008)
             )
-            # Attach Section 4.3 composite score
             s["composite_score"] = score_business_stay(s)
             s["match_percentage"] = int(s["composite_score"] * 10)
-            # Add deep links
             s["booking_links"] = build_stay_booking_links(s['name'], city, start_date=start_date, num_days=num_days, hotel_dict=s)
-        # Sort so that stays matching the requested tier appear first, ranked by composite_score
         stays.sort(key=lambda s: (_matches_tier(s), s["composite_score"], -s.get("distance_km", 99)), reverse=True)
         top_curated = stays[:max_stays]
         try:
             from backend.services.booking.live_pricing import enrich_hotels_with_live_prices
             bl = (top_curated[0].get("booking_links") or {}) if top_curated else {}
-            enrich_hotels_with_live_prices(top_curated, city=city, checkin_iso=bl.get("checkin", ""), checkout_iso=bl.get("checkout", ""))
+            enrich_hotels_with_live_prices(top_curated, city=city, checkin_iso=bl.get("checkin", ""), checkout_iso=bl.get("checkout", ""), guests=1)
+            for s in top_curated:
+                s["booking_links"] = build_stay_booking_links(s['name'], city, start_date=start_date, num_days=num_days, hotel_dict=s)
         except Exception:
             pass
         return top_curated
 
-    # Priority 1: Verified Real Accommodations Catalog (100% On Booking.com / Google Hotels / MMT)
-    catalog = get_verified_hotels_for_destination(city)
+    # Unified, strictly city-scoped & deduplicated discovery (Catalog -> Live Google Hotels -> CSV)
+    from backend.services.booking.verified_hotels import discover_verified_hotels_for_city
+    discovered = discover_verified_hotels_for_city(
+        city,
+        start_date=start_date,
+        limit=max(12, max_stays * 2),
+        min_rating=3.5,
+        min_safety=8.5,
+    )
     matched_candidates = []
 
-    if catalog:
-        verified_pool = []
-        for h in catalog.get("luxury_hotels", []):
-            verified_pool.append((h, "Executive Business Stay", 0.6))
-        for h in catalog.get("mid_range_hotels", []):
-            verified_pool.append((h, "Smart Corporate Business Stay", 1.1))
-        for h in catalog.get("budget_hotels", []):
-            verified_pool.append((h, "Budget Professional Business Stay", 1.5))
-        if catalog.get("base_camp") and not any(h["name"] == catalog["base_camp"]["name"] for h, _, _ in verified_pool):
-            verified_pool.insert(0, (catalog["base_camp"], "Locked Corporate Base Camp Stay", 0.8))
+    for h in discovered:
+        p_name = str(h.get("name") or "").strip()
+        if not p_name:
+            continue
+        price = int(float(h.get("price_per_night", 2800) or 2800))
+        rating = float(h.get("star_rating") or h.get("rating") or 4.3)
+        safety = float(h.get("safety_score", 9.2) or 9.2)
+        dist_km = round(0.6 + (0.4 * len(matched_candidates)), 1)
+        walk_mins = max(5, int(dist_km * 12))
+        drive_mins = max(3, int(dist_km * 4))
+        h_tier = "Executive Business Stay" if price >= 5000 else ("Smart Corporate Stay" if price >= 2400 else "Budget Professional Stay")
 
-        for h, h_tier, dist_base in verified_pool:
-            p_name = h.get("name", "").strip()
-            if not p_name:
-                continue
-            price = int(h.get("price_per_night", 3200))
-            rating = float(h.get("star_rating") or h.get("rating") or 4.4)
-            safety = float(h.get("safety_score", 9.4))
-            dist_km = round(dist_base + (0.3 * len(matched_candidates)), 1)
-            walk_mins = max(5, int(dist_km * 12))
-            drive_mins = max(3, int(dist_km * 4))
+        cand = {
+            "name": p_name,
+            "tier": h.get("tier") if "Stay" in str(h.get("tier", "")) else h_tier,
+            "star_rating": rating,
+            "safety_score": safety,
+            "price_per_night": price,
+            "distance_km": dist_km,
+            "address": h.get("address", f"Near {hub_name}, {city}"),
+            "amenities": h.get("amenities", [
+                "High-Speed Wi-Fi (150 Mbps)",
+                "Quiet Work Desk & Ergonomic Chair",
+                "24/7 Power Backup",
+                "Early Breakfast from 6:30 AM",
+                "Soundproof Glazing"
+            ]),
+            "badge": h.get("badge", "Verified Work-Ready"),
+            "walk_mins": walk_mins,
+            "drive_mins": drive_mins,
+            "work_hub_name": hub_name,
+            "city": city,
+            "coords": (hub_lat + (0.003 * (len(matched_candidates) + 1)), hub_lon + (0.003 * (len(matched_candidates) + 1))),
+            "available_providers": h.get("available_providers"),
+            "google_entity_url": h.get("google_entity_url", ""),
+            "live_ota_links": h.get("live_ota_links"),
+            "makemytrip_url": h.get("makemytrip_url", ""),
+            "price_source": h.get("price_source"),
+            "booking_links": build_stay_booking_links(p_name, city, start_date=start_date, num_days=num_days, hotel_dict=h),
+        }
+        cand["composite_score"] = score_business_stay(cand)
+        cand["match_percentage"] = int(cand["composite_score"] * 10)
+        matched_candidates.append(cand)
 
-            cand = {
-                "name": p_name,
-                "tier": h_tier,
-                "star_rating": rating,
-                "safety_score": safety,
-                "price_per_night": price,
-                "distance_km": dist_km,
-                "address": h.get("address", f"Near {hub_name}, {city}"),
-                "amenities": h.get("amenities", [
-                    "High-Speed Wi-Fi (150 Mbps)",
-                    "Quiet Work Desk & Ergonomic Chair",
-                    "24/7 Power Backup",
-                    "Early Breakfast from 6:30 AM",
-                    "Soundproof Glazing"
-                ]),
-                "badge": "Verified Work-Ready",
-                "walk_mins": walk_mins,
-                "drive_mins": drive_mins,
-                "work_hub_name": hub_name,
-                "city": city,
-                "coords": (hub_lat + (0.003 * (len(matched_candidates)+1)), hub_lon + (0.003 * (len(matched_candidates)+1))),
-                "booking_links": build_stay_booking_links(p_name, city, start_date=start_date, num_days=num_days, hotel_dict=h)
-            }
-            cand["composite_score"] = score_business_stay(cand)
-            cand["match_percentage"] = int(cand["composite_score"] * 10)
-            matched_candidates.append(cand)
-
-    # Priority 2: Filtered query from CSV dataset for non-catalog destinations
+    # Clean city-wide stay search fallback if offline + empty CSV (never fabricates fake chains)
     if not matched_candidates:
-        csv_path = BASE_DIR / "FACULTY_EVALUATION_DATASETS" / "2_All_India_Hotels_and_Accommodations_150000.csv"
-        forbidden_keywords = [
-            "apartment", "flat", "residency", "homestay", "villa", "lodge",
-            "hostel", "guest house", "dormitory", "cottage", "bnb", "paying guest"
-        ]
-        if csv_path.exists():
-            try:
-                city_low = city.lower().strip()
-                with open(csv_path, "r", encoding="utf-8") as f:
-                    reader = csv.DictReader(f)
-                    for row in reader:
-                        c_name = row.get("city", "").lower().strip()
-                        if city_low in c_name or c_name in city_low:
-                            p_name = row.get("property_name", "").title().strip()
-                            p_low = p_name.lower()
-                            if any(k in p_low for k in forbidden_keywords):
-                                continue
-                            for suffix in [f", {city}", f" {city}"]:
-                                if p_name.lower().endswith(suffix.lower()):
-                                    p_name = p_name[:-len(suffix)].strip()
-                            price = float(row.get("price_per_night_inr", 2500) or 2500)
-                            rating = float(row.get("star_rating", 4.0) or 4.0)
-                            safety = float(row.get("safety_score", 9.1) or 9.1)
-                            if rating < 4.0 or safety < 9.0:
-                                continue
-                            row_tier = row.get("tier", "Smart Corporate").title()
-
-                            dist_km = round(0.6 + (len(matched_candidates) * 0.5), 1)
-                            walk_mins = max(5, int(dist_km * 12))
-                            drive_mins = max(3, int(dist_km * 4))
-
-                            cand = {
-                                "name": p_name,
-                                "tier": row_tier + " Business Stay",
-                                "star_rating": rating,
-                                "safety_score": safety,
-                                "price_per_night": int(price),
-                                "distance_km": dist_km,
-                                "address": row.get("address", f"{city}, India"),
-                                "amenities": [
-                                    "High-Speed Wi-Fi (150 Mbps)",
-                                    "Quiet Work Desk & Ergonomic Chair",
-                                    "24/7 Power Backup",
-                                    "Early Breakfast from 6:30 AM",
-                                    "Soundproof Glazing"
-                                ],
-                                "badge": "Verified Work-Ready",
-                                "walk_mins": walk_mins,
-                                "drive_mins": drive_mins,
-                                "work_hub_name": hub_name,
-                                "city": city,
-                                "coords": (hub_lat + (0.003 * (len(matched_candidates)+1)), hub_lon + (0.003 * (len(matched_candidates)+1))),
-                                "booking_links": build_stay_booking_links(p_name, city, start_date=start_date, num_days=num_days, hotel_dict=h)
-                            }
-                            cand["composite_score"] = score_business_stay(cand)
-                            cand["match_percentage"] = int(cand["composite_score"] * 10)
-                            matched_candidates.append(cand)
-                            if len(matched_candidates) >= 15:
-                                break
-            except Exception as e:
-                print(f"[StayManager] Dataset reading warning: {e}")
-
-    # Priority 3: Fallbacks with national verified chains if still empty
-    if not matched_candidates:
-        h1 = f"Lemon Tree Hotel {city}"
-        h2 = f"Ginger Hotel {city}"
-        h3 = f"Ibis Hotel {city}"
-        matched_candidates = [
-                {
-                    "name": h1,
-                    "tier": "Executive Business",
-                    "star_rating": 4.6,
-                    "safety_score": 9.6,
-                    "price_per_night": 5200,
-                    "distance_km": 0.8,
-                    "address": f"Near {hub_name}, {city}",
-                    "amenities": ["High-Speed Wi-Fi", "Ergonomic Work Desk", "24/7 Power Backup", "Breakfast Included"],
-                    "badge": "Prime Business Stay",
-                    "walk_mins": 10,
-                    "drive_mins": 4,
-                    "work_hub_name": hub_name,
-                    "city": city,
-                    "coords": (hub_lat + 0.004, hub_lon + 0.004),
-                    "booking_links": build_stay_booking_links(h1, city, start_date=start_date, num_days=num_days)
-                },
-                {
-                    "name": h2,
-                    "tier": "Smart Corporate",
-                    "star_rating": 4.4,
-                    "safety_score": 9.4,
-                    "price_per_night": 3200,
-                    "distance_km": 1.2,
-                    "address": f"Near {hub_name}, {city}",
-                    "amenities": ["Free High-Speed Wi-Fi", "Workstation in Room", "Complimentary Breakfast"],
-                    "badge": "Smart Value",
-                    "walk_mins": 15,
-                    "drive_mins": 5,
-                    "work_hub_name": hub_name,
-                    "city": city,
-                    "coords": (hub_lat + 0.007, hub_lon + 0.007),
-                    "booking_links": build_stay_booking_links(h2, city, start_date=start_date, num_days=num_days)
-                },
-                {
-                    "name": h3,
-                    "tier": "Budget Professional",
-                    "star_rating": 4.3,
-                    "safety_score": 9.2,
-                    "price_per_night": 2400,
-                    "distance_km": 1.5,
-                    "address": f"IT Corridor, {city}",
-                    "amenities": ["Free High-Speed Wi-Fi", "Quiet Work Corner", "24/7 Power Backup"],
-                    "badge": "Budget Smart",
-                    "walk_mins": 18,
-                    "drive_mins": 5,
-                    "work_hub_name": hub_name,
-                    "city": city,
-                    "coords": (hub_lat + 0.010, hub_lon + 0.010),
-                    "booking_links": build_stay_booking_links(h3, city, start_date=start_date, num_days=num_days)
-                }
-            ]
-        for c in matched_candidates:
-            c["composite_score"] = score_business_stay(c)
-            c["match_percentage"] = int(c["composite_score"] * 10)
+        fb_obj = {
+            "name": f"Work Stays in {city}",
+            "tier": "Smart Corporate",
+            "star_rating": 4.4,
+            "safety_score": 9.2,
+            "price_per_night": 2600,
+            "distance_km": 1.0,
+            "address": f"Near {hub_name}, {city}",
+            "amenities": ["High-Speed Wi-Fi", "Quiet Work Space", "24/7 Power Backup", "Live Availability"],
+            "badge": "Live City Search",
+            "walk_mins": 12,
+            "drive_mins": 4,
+            "work_hub_name": hub_name,
+            "city": city,
+            "coords": (hub_lat + 0.004, hub_lon + 0.004),
+            "google_hotels_query": f"{city} hotels",
+        }
+        fb_obj["booking_links"] = build_stay_booking_links(fb_obj["name"], city, start_date=start_date, num_days=num_days, hotel_dict=fb_obj)
+        fb_obj["composite_score"] = score_business_stay(fb_obj)
+        fb_obj["match_percentage"] = int(fb_obj["composite_score"] * 10)
+        matched_candidates = [fb_obj]
 
     # Sort matching requested tier first, then composite score
     matched_candidates.sort(key=lambda s: (_matches_tier(s), s.get("composite_score", 0), -s.get("distance_km", 99)), reverse=True)
-    top_stays = matched_candidates[:max_stays]
+    top_stays = matched_candidates[:max(max_stays, 6)]
     try:
         from backend.services.booking.live_pricing import enrich_hotels_with_live_prices
         bl = (top_stays[0].get("booking_links") or {}) if top_stays else {}
-        enrich_hotels_with_live_prices(top_stays, city=city, checkin_iso=bl.get("checkin", ""), checkout_iso=bl.get("checkout", ""))
+        enrich_hotels_with_live_prices(top_stays, city=city, checkin_iso=bl.get("checkin", ""), checkout_iso=bl.get("checkout", ""), guests=1)
+        for s in top_stays:
+            s["booking_links"] = build_stay_booking_links(s["name"], city, start_date=start_date, num_days=num_days, hotel_dict=s)
     except Exception:
         pass
     return top_stays
@@ -916,40 +835,49 @@ def calculate_commute_details(stay: Dict[str, Any], work_hub: Dict[str, Any]) ->
     dest_enc = quote_plus(f"{work_hub.get('name', '')}, {work_hub.get('city', '')}")
     gmaps_nav_url = f"https://www.google.com/maps/dir/?api=1&origin={origin_enc}&destination={dest_enc}&travelmode=driving"
 
+    if "has_metro" in work_hub:
+        city_has_metro = bool(work_hub.get("has_metro"))
+    else:
+        city_has_metro = has_metro_network(f"{work_hub.get('city', '')} {work_hub.get('name', '')}")
+
+    modes: Dict[str, Any] = {
+        "cab": {
+            "name": "Uber / Ola / Rapid Cab",
+            "fare_range": f"₹{cab_fare_low} – ₹{cab_fare_high}",
+            "duration_str": f"{drive_mins}–{peak_drive_mins} mins",
+            "tip": "Dedicated pickup available at hotel portico. Book 5 mins before leaving room."
+        },
+        "auto": {
+            "name": "Auto Rickshaw",
+            "fare_range": f"₹{auto_fare_est} – ₹{auto_fare_est + 30}",
+            "duration_str": f"{drive_mins + 2} mins",
+            "tip": "Quickest for hops under 3 km. Available at hotel gate or via Uber/Ola Auto."
+        },
+        "walking": {
+            "name": "Pedestrian Walk",
+            "duration_str": f"{walk_mins} mins",
+            "feasible": dist_km <= 1.8,
+            "tip": "Footpaths available. Great refreshing morning walk before office." if dist_km <= 1.8 else "Over 2 km; taking a cab or auto is recommended."
+        }
+    }
+    if city_has_metro:
+        modes["metro"] = {
+            "name": "Metro Transit",
+            "station": work_hub.get("nearest_metro") or f"{work_hub.get('city', 'City')} Metro Station",
+            "fare_str": "₹15 – ₹30",
+            "tip": "Zero traffic delays. Recommended during evening peak rush."
+        }
+
     return {
         "distance_km": dist_km,
         "normal_commute_mins": drive_mins,
         "peak_commute_mins": peak_drive_mins,
         "walk_mins": walk_mins,
         "is_walkable": dist_km <= 1.8,
+        "has_metro": city_has_metro,
         "peak_window": work_hub.get("peak_traffic_window", "08:30 AM – 10:15 AM"),
         "traffic_tip": work_hub.get("traffic_tip", "Leave 15 minutes before peak to avoid traffic delays."),
-        "modes": {
-            "cab": {
-                "name": "Uber / Ola / Rapid Cab",
-                "fare_range": f"₹{cab_fare_low} – ₹{cab_fare_high}",
-                "duration_str": f"{drive_mins}–{peak_drive_mins} mins",
-                "tip": "Dedicated pickup available at hotel portico. Book 5 mins before leaving room."
-            },
-            "metro": {
-                "name": "Metro Transit",
-                "station": work_hub.get("nearest_metro", "Nearest Metro Station"),
-                "fare_str": "₹15 – ₹30",
-                "tip": "Zero traffic delays. Recommended during evening peak rush."
-            },
-            "auto": {
-                "name": "Auto Rickshaw",
-                "fare_range": f"₹{auto_fare_est} – ₹{auto_fare_est + 30}",
-                "duration_str": f"{drive_mins + 2} mins",
-                "tip": "Quickest for hops under 3 km. Available at hotel gate or via Uber/Ola Auto."
-            },
-            "walking": {
-                "name": "Pedestrian Walk",
-                "duration_str": f"{walk_mins} mins",
-                "feasible": dist_km <= 1.8,
-                "tip": "Footpaths available. Great refreshing morning walk before office." if dist_km <= 1.8 else "Over 2 km; taking a cab or auto is recommended."
-            }
-        },
+        "modes": modes,
         "gmaps_url": gmaps_nav_url,
         "nav_steps": nav_steps[:4]
     }
@@ -987,7 +915,11 @@ def generate_work_day_schedule(work_hub: Dict[str, Any], stay: Dict[str, Any], c
                 "activity": f"Commute to {hub_name}",
                 "location": f"Hotel Portico ➔ {hub_name}",
                 "type": "commute",
-                "notes": f"Estimated {commute_mins} min transit via Cab/Metro with pre-built traffic buffer."
+                "notes": (
+                    f"Estimated {commute_mins} min transit via Cab/Metro with pre-built traffic buffer."
+                    if work_hub.get("has_metro")
+                    else f"Estimated {commute_mins} min transit via Cab/Auto with pre-built traffic buffer."
+                )
             },
             {
                 "time": "09:15 AM – 01:00 PM",
@@ -1052,7 +984,10 @@ def build_work_stay_package(
     daily schedule, and nearby amenities.
     """
     if not work_location or not work_location.strip():
-        work_location = "Manyata Tech Park, Bengaluru"
+        return {
+            "success": False,
+            "error": "Please enter a workplace, office address, or city."
+        }
 
     # 1. Resolve Workplace
     work_hub = resolve_workplace(work_location)
@@ -1089,6 +1024,8 @@ def build_work_stay_package(
             "city": work_hub.get("city"),
             "state": work_hub.get("state"),
             "coords": work_hub.get("coords"),
+            "has_metro": bool(work_hub.get("has_metro")),
+            "nearest_metro": work_hub.get("nearest_metro"),
             "peak_traffic_window": work_hub.get("peak_traffic_window"),
             "traffic_tip": work_hub.get("traffic_tip"),
             "work_cafes": work_hub.get("work_cafes", []),
@@ -1307,7 +1244,7 @@ def save_work_trip_to_database(user_id: int, package: Dict[str, Any]) -> int:
                 "name": "Commute & Transit",
                 "amount": commute_cost,
                 "percentage": round((commute_cost / final_total) * 100, 1) if final_total > 0 else 0,
-                "details": "Daily office cab / metro commute"
+                "details": "Daily office cab / metro commute" if work_hub.get("has_metro") else "Daily office cab / auto commute"
             },
             "food": {
                 "name": "Dining & Cafe Meetings",

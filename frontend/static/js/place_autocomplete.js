@@ -110,7 +110,43 @@
     { name: "Guwahati", state: "Assam", hub: "GAU Airport / Guwahati GHY", icon: "🦏", popular: false }
   ];
 
-  // ── 3. Helper: Highlight Matching Substrings ───────────────────────
+  // ── 3. Curated Indian Workplaces, Tech Parks & Business Cities ─────
+  const INDIAN_WORKPLACES = [
+    // Tech Parks & Business Districts
+    { name: "Manyata Embassy Business Park", cleanName: "Manyata Tech Park, Bengaluru", city: "Bengaluru", state: "Karnataka", cat: "tech", icon: "🏢", tag: "Tech Park", tagline: "Nagavara, Outer Ring Road · Hilton & Courtyard campus stays" },
+    { name: "DLF Cyber City & Cyber Hub", cleanName: "DLF Cyber City, Gurugram", city: "Gurugram", state: "Haryana / Delhi-NCR", cat: "tech", icon: "🏙️", tag: "Tech Hub", tagline: "NH-48 Rapid Metro Corridor · Corporate Fortune 500 hub" },
+    { name: "Bandra Kurla Complex (BKC)", cleanName: "BKC Bandra Kurla Complex, Mumbai", city: "Mumbai", state: "Maharashtra", cat: "finance", icon: "🏦", tag: "Financial Hub", tagline: "G Block Financial District · Aqua Line 3 & Sofitel/Trident" },
+    { name: "HITEC City & Madhapur", cleanName: "HITEC City, Hyderabad", city: "Hyderabad", state: "Telangana", cat: "tech", icon: "💎", tag: "IT Corridor", tagline: "Raheja Mindspace & Cyber Towers · Blue Line Metro" },
+    { name: "Whitefield ITPL & EPIP Zone", cleanName: "Whitefield ITPL, Bengaluru", city: "Bengaluru", state: "Karnataka", cat: "tech", icon: "💻", tag: "Tech Park", tagline: "ITPB & Kadugodi Purple Line · Vivanta & Aloft corridor" },
+    { name: "Hinjewadi Infotech Park", cleanName: "Hinjewadi Infotech Park, Pune", city: "Pune", state: "Maharashtra", cat: "tech", icon: "⚙️", tag: "IT Park", tagline: "Rajiv Gandhi Infotech Park Phase 1–3 · Corporate campuses" },
+    { name: "Tidel Park & OMR Expressway", cleanName: "Tidel Park OMR, Chennai", city: "Chennai", state: "Tamil Nadu", cat: "tech", icon: "🌊", tag: "IT Corridor", tagline: "Taramani MRTS & Ramanujan IT City · OMR Tech Belt" },
+    { name: "Electronic City (Phase 1 & 2)", cleanName: "Electronic City, Bengaluru", city: "Bengaluru", state: "Karnataka", cat: "tech", icon: "🔌", tag: "Tech Hub", tagline: "Infosys, Wipro & Hosur Road IT Expressway" },
+    { name: "Outer Ring Road (Bellandur – Ecospace)", cleanName: "Bellandur Ecospace ORR, Bengaluru", city: "Bengaluru", state: "Karnataka", cat: "tech", icon: "🏢", tag: "Tech Corridor", tagline: "RmZ Ecoworld, Cessna Business Park & Embassy TechVillage" },
+    { name: "GIFT City", cleanName: "GIFT City, Gandhinagar", city: "Gandhinagar", state: "Gujarat", cat: "finance", icon: "🏛️", tag: "IFSC Hub", tagline: "Gujarat International Finance Tec-City · Ahmedabad Metro link" },
+    { name: "Noida Sector 62 & Expressway IT Hub", cleanName: "Sector 62 IT Park, Noida", city: "Noida", state: "Uttar Pradesh / NCR", cat: "tech", icon: "🚇", tag: "Tech Zone", tagline: "Blue Line Metro · NCR Software & Consulting campuses" },
+    { name: "Salt Lake Sector V & New Town", cleanName: "Salt Lake Sector V, Kolkata", city: "Kolkata", state: "West Bengal", cat: "tech", icon: "🌉", tag: "IT Hub", tagline: "East-West Metro Corridor · Bengal Silicon Valley" },
+    { name: "Infopark Kakkanad", cleanName: "Infopark, Kochi", city: "Kochi", state: "Kerala", cat: "tech", icon: "⛵", tag: "IT Park", tagline: "SmartCity & Kusumagiri Campus · Water Metro / Edappally" },
+    { name: "Magarpatta & Kharadi EON IT Park", cleanName: "Kharadi EON IT Park, Pune", city: "Pune", state: "Maharashtra", cat: "tech", icon: "🏗️", tag: "SEZ Hub", tagline: "World Trade Center Pune & Magarpatta Cybercity" },
+    { name: "Lower Parel & Nariman Point", cleanName: "Lower Parel, Mumbai", city: "Mumbai", state: "Maharashtra", cat: "finance", icon: "💼", tag: "Business CBD", tagline: "One Indiabulls, Peninsula Corporate Park & South Mumbai" },
+    { name: "Connaught Place & Aerocity", cleanName: "Aerocity, New Delhi", city: "New Delhi", state: "Delhi-NCR", cat: "finance", icon: "✈️", tag: "Airport Hub", tagline: "IGI Express Metro Business District & Central Delhi" },
+    // Major Business & Tier-2 Corporate Cities
+    { name: "Bengaluru", cleanName: "Bengaluru", city: "Bengaluru", state: "Karnataka", cat: "city", icon: "🌆", tag: "Business City", tagline: "Manyata, Whitefield, Electronic City & Central CBD" },
+    { name: "Mumbai", cleanName: "Mumbai", city: "Mumbai", state: "Maharashtra", cat: "city", icon: "🏙️", tag: "Business City", tagline: "BKC, Lower Parel, Andheri MIDC & Powai" },
+    { name: "Hyderabad", cleanName: "Hyderabad", city: "Hyderabad", state: "Telangana", cat: "city", icon: "💎", tag: "Business City", tagline: "HITEC City, Gachibowli Financial District & Begumpet" },
+    { name: "Chennai", cleanName: "Chennai", city: "Chennai", state: "Tamil Nadu", cat: "city", icon: "🌊", tag: "Business City", tagline: "OMR IT Corridor, Guindy Industrial Estate & T. Nagar" },
+    { name: "Pune", cleanName: "Pune", city: "Pune", state: "Maharashtra", cat: "city", icon: "🎓", tag: "Business City", tagline: "Hinjewadi, Kharadi, Baner & Shivajinagar" },
+    { name: "Mysuru (Mysore)", cleanName: "Mysuru", city: "Mysuru", state: "Karnataka", cat: "city", icon: "🏰", tag: "Tech City", tagline: "Hebbal Industrial Area, Infosys Campus & Gokulam" },
+    { name: "Hubballi (Hubli)", cleanName: "Hubballi", city: "Hubballi", state: "Karnataka", cat: "city", icon: "🚂", tag: "Commercial Hub", tagline: "Vidyanagar, Gokul Road IT Park & Unkal" },
+    { name: "Coimbatore", cleanName: "Coimbatore", city: "Coimbatore", state: "Tamil Nadu", cat: "city", icon: "🏭", tag: "Industrial Hub", tagline: "Tidel Park Peelamedu, Saravanampatti & Race Course" },
+    { name: "Ahmedabad", cleanName: "Ahmedabad", city: "Ahmedabad", state: "Gujarat", cat: "city", icon: "🪁", tag: "Business City", tagline: "SG Highway, Prahlad Nagar & GIFT City corridor" },
+    { name: "Bhubaneswar", cleanName: "Bhubaneswar", city: "Bhubaneswar", state: "Odisha", cat: "city", icon: "🛕", tag: "IT Hub", tagline: "Infocity Patia, Jaydev Vihar & Chandrasekharpur" },
+    { name: "Jaipur", cleanName: "Jaipur", city: "Jaipur", state: "Rajasthan", cat: "city", icon: "👑", tag: "Business City", tagline: "Sitapura Industrial Area, Malviya Nagar & C-Scheme" },
+    { name: "Visakhapatnam", cleanName: "Visakhapatnam", city: "Visakhapatnam", state: "Andhra Pradesh", cat: "city", icon: "⚓", tag: "Port & IT Hub", tagline: "Rushikonda IT SEZ, MVP Colony & Siripuram" },
+    { name: "Indore", cleanName: "Indore", city: "Indore", state: "Madhya Pradesh", cat: "city", icon: "🍽️", tag: "Business City", tagline: "Super Corridor IT Park, Vijay Nagar & Brilliant Convention" },
+    { name: "Thiruvananthapuram", cleanName: "Thiruvananthapuram", city: "Thiruvananthapuram", state: "Kerala", cat: "city", icon: "🌴", tag: "Technopark Hub", tagline: "Technopark Kazhakootam (Phase 1–3) & MG Road" }
+  ];
+
+  // ── 4. Helper: Highlight Matching Substrings ───────────────────────
   function highlightMatch(text, query) {
     if (!query || !query.trim()) return escapeHTML(text);
     const q = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -289,6 +325,20 @@
         } else {
           this.badgeChip.classList.add('d-none');
         }
+      } else if (this.type === 'workplace') {
+        const found = INDIAN_WORKPLACES.find(w =>
+          w.cleanName.toLowerCase() === q ||
+          w.name.toLowerCase().includes(q) ||
+          w.city.toLowerCase() === q
+        );
+        if (found) {
+          const catLabel = found.cat === 'tech' ? 'Tech Hub' :
+                           found.cat === 'finance' ? 'Business Hub' : 'City';
+          this.badgeText.innerHTML = `${found.icon} ${catLabel}`;
+          this.badgeChip.classList.remove('d-none');
+        } else {
+          this.badgeChip.classList.add('d-none');
+        }
       } else {
         const found = INDIAN_ORIGINS.find(o => o.name.toLowerCase().includes(q));
         if (found) {
@@ -355,6 +405,7 @@
     }
 
     getCounterpartValue() {
+      if (this.type === 'workplace') return '';
       const scope = this.container.closest('form') || document;
       const oppositeType = this.type === 'destination' ? 'origin' : 'destination';
       const oppositeContainer = scope.querySelector(`.place-autocomplete-container[data-type="${oppositeType}"]`);
@@ -368,6 +419,8 @@
       const q = (this.input.value || '').trim();
       if (this.type === 'destination') {
         this.renderDestinations(q);
+      } else if (this.type === 'workplace') {
+        this.renderWorkplaces(q);
       } else {
         this.renderOrigins(q);
       }
@@ -610,7 +663,118 @@
       }
     }
 
-    // ── Geocoding Fallback for Custom Cities ──────────────────────────
+    // ── Workplace / Tech Hub Render ──────────────────────────────────
+    renderWorkplaces(query) {
+      const isSearch = query.length > 0;
+      let matched = [];
+
+      if (!isSearch) {
+        matched = this.currentFilter === 'all'
+          ? INDIAN_WORKPLACES
+          : INDIAN_WORKPLACES.filter(w => w.cat === this.currentFilter);
+      } else {
+        const ql = query.toLowerCase();
+        matched = INDIAN_WORKPLACES.filter(w =>
+          w.name.toLowerCase().includes(ql) ||
+          w.cleanName.toLowerCase().includes(ql) ||
+          w.city.toLowerCase().includes(ql) ||
+          w.state.toLowerCase().includes(ql) ||
+          w.tag.toLowerCase().includes(ql) ||
+          w.tagline.toLowerCase().includes(ql)
+        );
+      }
+
+      this.renderedItems = matched;
+
+      let html = `
+        <div class="rec-dropdown-header">
+          <div class="rec-header-top">
+            <span class="rec-header-title">
+              ${isSearch ? `<i class="bi bi-search text-turquoise"></i> Matching Workplaces &amp; Cities` : `💼 Indian Tech Parks &amp; Business Cities`}
+            </span>
+            <span class="rec-header-count">${matched.length} ${matched.length === 1 ? 'hub' : 'hubs'}</span>
+          </div>
+          ${!isSearch ? `
+            <div class="rec-category-tabs">
+              <button type="button" class="rec-cat-btn ${this.currentFilter==='all'?'active':''}" data-cat="all">🌟 All Hubs</button>
+              <button type="button" class="rec-cat-btn ${this.currentFilter==='tech'?'active':''}" data-cat="tech">💻 Tech Parks</button>
+              <button type="button" class="rec-cat-btn ${this.currentFilter==='finance'?'active':''}" data-cat="finance">🏦 Business CBD</button>
+              <button type="button" class="rec-cat-btn ${this.currentFilter==='city'?'active':''}" data-cat="city">🏙️ Cities</button>
+            </div>
+          ` : ''}
+        </div>
+        <div class="rec-list-wrapper" id="recListWrapper">
+      `;
+
+      if (matched.length > 0) {
+        matched.forEach((w, idx) => {
+          const badgeClass = w.cat === 'tech' ? 'badge-beach' :
+                             w.cat === 'finance' ? 'badge-heritage' : 'badge-hub';
+          html += `
+            <div class="rec-item ${idx===this.selectedIndex?'is-selected':''}"
+                 data-idx="${idx}"
+                 data-clean="${escapeHTML(w.cleanName)}"
+                 data-name="${escapeHTML(w.name)}">
+              <div class="rec-icon-circle">${w.icon}</div>
+              <div class="rec-info">
+                <div class="rec-title-row">
+                  <span class="rec-title">${highlightMatch(w.name, query)}</span>
+                </div>
+                <div class="rec-subtitle">${escapeHTML(w.city)}, ${escapeHTML(w.state)} · ${highlightMatch(w.tagline, query)}</div>
+              </div>
+              <span class="rec-badge ${badgeClass}">${escapeHTML(w.tag)}</span>
+            </div>
+          `;
+        });
+      } else {
+        html += `
+          <div class="p-3 text-center text-muted small">
+            <i class="bi bi-buildings fs-4 d-block mb-1 text-turquoise"></i>
+            No curated hub for <strong>"${escapeHTML(query)}"</strong>.
+            <div class="mt-1 extra-small text-secondary">Scouting workplaces &amp; cities across India...</div>
+          </div>
+        `;
+      }
+
+      html += `
+          <div id="geoFallbackContainer"></div>
+        </div>
+        <div class="rec-dropdown-footer">
+          <div class="rec-keys-hint">
+            <span class="rec-key-pill">↑</span><span class="rec-key-pill">↓</span> to navigate
+            <span class="rec-key-pill ms-2">↵</span> to select
+          </div>
+          <span>Stay-First Workplace Scouting</span>
+        </div>
+      `;
+
+      this.dropdown.innerHTML = html;
+
+      this.dropdown.querySelectorAll('.rec-cat-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.currentFilter = btn.dataset.cat;
+          this.render();
+        });
+      });
+
+      this.dropdown.querySelectorAll('.rec-item').forEach(item => {
+        item.addEventListener('click', () => {
+          const cleanName = item.dataset.clean || item.dataset.name;
+          this.selectPlace(cleanName, {
+            name: item.dataset.name,
+            cleanName: cleanName
+          });
+        });
+      });
+
+      if (isSearch && query.length >= 2) {
+        this.triggerGeocoding(query);
+      }
+    }
+
+    // ── Geocoding Fallback for Custom Cities (India-scoped) ───────────
     triggerGeocoding(query) {
       clearTimeout(this.debounceTimer);
       if (this.geoAbortController) {
@@ -621,17 +785,38 @@
         const geoContainer = this.dropdown.querySelector('#geoFallbackContainer');
         if (!geoContainer) return;
 
+        if (this.type === 'workplace') {
+          geoContainer.innerHTML = `
+            <div class="rec-loading-row">
+              <span class="spinner-border spinner-border-sm text-turquoise" role="status"></span>
+              <span>Scouting Indian workplaces &amp; cities...</span>
+            </div>
+          `;
+        }
+
         this.geoAbortController = new AbortController();
         try {
-          const res = await fetch(`/planner/api/geocode?q=${encodeURIComponent(query)}&limit=4`, {
+          const res = await fetch(`/planner/api/geocode?q=${encodeURIComponent(query)}&limit=6`, {
             signal: this.geoAbortController.signal
           });
-          if (!res.ok) return;
+          if (!res.ok) {
+            geoContainer.innerHTML = '';
+            return;
+          }
           const geoResults = await res.json();
           const counterpartVal = this.getCounterpartValue();
+          const seenKeys = new Set();
           const filteredGeo = (geoResults || []).filter(r => {
+            const cc = String(r?.address?.country_code || '').toLowerCase();
+            const dn = String(r?.display_name || '').toLowerCase();
+            if (cc && cc !== 'in' && !dn.includes('india')) return false;
             const shortName = (r.display_name || '').split(',')[0].trim();
-            return !counterpartVal || !isSamePlace(shortName, counterpartVal);
+            if (!shortName) return false;
+            if (counterpartVal && isSamePlace(shortName, counterpartVal)) return false;
+            const subKey = (r.display_name || '').split(',').slice(0, 2).join(',').trim().toLowerCase();
+            if (seenKeys.has(subKey)) return false;
+            seenKeys.add(subKey);
+            return true;
           });
           if (!filteredGeo.length) {
             geoContainer.innerHTML = '';
@@ -640,21 +825,28 @@
 
           let geoHtml = `
             <div class="rec-section-divider">
-              <i class="bi bi-globe2 text-turquoise"></i> OpenStreetMap Live Locations
+              <i class="bi bi-globe2 text-turquoise"></i> OpenStreetMap India Locations
             </div>
           `;
 
-          filteredGeo.forEach(r => {
-            const shortName = r.display_name.split(',')[0].trim();
-            const sub = r.display_name.split(',').slice(1, 4).join(', ').trim();
+          filteredGeo.slice(0, 5).forEach(r => {
+            const parts = String(r.display_name || '').split(',').map(s => s.trim()).filter(Boolean);
+            const shortName = parts[0] || '';
+            const subParts = parts.slice(1, 4).filter(s => s.toLowerCase() !== 'india');
+            const sub = parts.slice(1, 4).join(', ');
+            const cityContext = subParts.find(p => p.toLowerCase() !== shortName.toLowerCase());
+            const selectVal = (this.type === 'workplace' && cityContext)
+              ? `${shortName}, ${cityContext}`
+              : shortName;
+
             geoHtml += `
-              <div class="rec-item geo-item" data-clean="${escapeHTML(shortName)}" data-lat="${r.lat}" data-lon="${r.lon}">
+              <div class="rec-item geo-item" data-clean="${escapeHTML(selectVal)}" data-lat="${r.lat}" data-lon="${r.lon}">
                 <div class="rec-icon-circle">📍</div>
                 <div class="rec-info">
                   <div class="rec-title">${escapeHTML(shortName)}</div>
-                  <div class="rec-subtitle">${escapeHTML(sub)}</div>
+                  <div class="rec-subtitle">${escapeHTML(sub || 'India')}</div>
                 </div>
-                <span class="rec-badge badge-hub">Live Map</span>
+                <span class="rec-badge badge-hub">India Map</span>
               </div>
             `;
           });

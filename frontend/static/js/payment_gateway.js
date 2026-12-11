@@ -293,14 +293,37 @@
               <i class="bi bi-box-arrow-up-right extra-small text-muted"></i>
             </a>`;
         }
+        if (links.railyatri) {
+          buttonsHtml += `
+            <a href="${links.railyatri}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border extra-small text-start py-1 px-2 d-flex align-items-center justify-content-between mb-1">
+              <span><i class="bi bi-train-freight-front me-1 text-primary"></i>RailYatri (Train Timetable)</span>
+              <i class="bi bi-box-arrow-up-right extra-small text-muted"></i>
+            </a>`;
+        }
       } else if (p.item_type === 'bus') {
         if (links.redbus) {
           buttonsHtml += `
-            <a href="${links.redbus}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border extra-small text-start py-1 px-2 d-flex align-items-center justify-content-between">
+            <a href="${links.redbus}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border extra-small text-start py-1 px-2 d-flex align-items-center justify-content-between mb-1">
               <span><i class="bi bi-bus-front-fill me-1 text-danger"></i>RedBus (Direct Buses)</span>
               <i class="bi bi-box-arrow-up-right extra-small text-muted"></i>
             </a>`;
         }
+        if (links.makemytrip_bus) {
+          buttonsHtml += `
+            <a href="${links.makemytrip_bus}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border extra-small text-start py-1 px-2 d-flex align-items-center justify-content-between">
+              <span><i class="bi bi-bus-front me-1 text-primary"></i>MakeMyTrip Bus (Prefilled)</span>
+              <i class="bi bi-box-arrow-up-right extra-small text-muted"></i>
+            </a>`;
+        }
+      } else if (Array.isArray(links.providers) && links.providers.length) {
+        links.providers.forEach(pr => {
+          if (!pr || !pr.url) return;
+          buttonsHtml += `
+            <a href="${pr.url}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border extra-small text-start py-1 px-2 d-flex align-items-center justify-content-between mb-1" title="${pr.label || pr.provider}">
+              <span><i class="bi ${pr.icon || 'bi-globe2'} me-1 text-primary"></i>${pr.provider}</span>
+              <i class="bi bi-box-arrow-up-right extra-small text-muted"></i>
+            </a>`;
+        });
       } else {
         const ghotels = links.google_hotels || `https://www.google.com/travel/search?q=${dest}+hotels`;
         if (links.booking_com) {

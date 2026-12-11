@@ -6,8 +6,9 @@
 .ripple-hero-section {
   position: relative;
   width: 100%;
-  min-height: calc(100vh - var(--navbar-height, 72px));
-  height: calc(100vh - var(--navbar-height, 72px));
+  margin-top: calc(-1 * var(--navbar-height, 72px));
+  min-height: 100vh;
+  height: 100vh;
   overflow: hidden;
   background: #0B1F33;
 }
@@ -33,7 +34,35 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(11, 31, 51, 0.2) 0%, rgba(11, 31, 51, 0.04) 45%, rgba(11, 31, 51, 0.32) 100%);
+  background: linear-gradient(180deg, rgba(11, 31, 51, 0.45) 0%, rgba(11, 31, 51, 0.08) 32%, rgba(11, 31, 51, 0.05) 55%, rgba(11, 31, 51, 0.35) 100%);
+}
+
+/* ── Transparent Top Navbar Over Hero ────────────────────────────── */
+.navbar-custom.navbar-transparent {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+}
+.navbar-custom.navbar-transparent .brand-title,
+.navbar-custom.navbar-transparent .navbar-nav .nav-link,
+.navbar-custom.navbar-transparent .text-navy,
+.navbar-custom.navbar-transparent .navbar-toggler i {
+  color: #ffffff !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.navbar-custom.navbar-transparent .brand-tagline {
+  color: #5eead4 !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+.navbar-custom.navbar-transparent .navbar-nav .nav-link:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff !important;
+}
+.navbar-custom.navbar-transparent .user-avatar-pill {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.45);
 }
 
 /* ── Floating Interactive Overlay Content (Spotlight Option 1) ──── */
@@ -45,7 +74,7 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 30px 20px;
+  padding: calc(var(--navbar-height, 72px) + 18px) 20px 30px;
   text-align: center;
   pointer-events: none;
 }
@@ -103,6 +132,7 @@
 /* ── Floating Capsule Spotlight Search Bar ─────────────────────── */
 .ripple-search-form {
   position: relative;
+  z-index: 40;
   width: 100%;
   max-width: 680px;
   display: flex;
@@ -168,6 +198,8 @@
 
 /* ── Trending Chips ──────────────────────────────────────────────── */
 .ripple-chips-row {
+  position: relative;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -175,6 +207,14 @@
   align-items: center;
   margin-top: 22px;
   max-width: 720px;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.ripple-spotlight-wrapper.ac-open .ripple-chips-row {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(6px);
 }
 
 .ripple-chip-tag {
