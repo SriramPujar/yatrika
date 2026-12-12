@@ -133,20 +133,25 @@ class AccommodationsSafetyModel:
             limit=20,
             min_rating=min_stars,
             min_safety=min_safety,
+            max_price=target_max,
         )
-        if not discovered:
-            discovered = discover_verified_hotels_for_city(
+        affordable = [h for h in discovered if float(h.get("price_per_night", 0) or 0) <= target_max * 1.15]
+        if not affordable:
+            discovered_relaxed = discover_verified_hotels_for_city(
                 destination,
-                limit=12,
+                limit=20,
                 min_rating=2.5,
                 min_safety=7.5,
+                max_price=target_max,
             )
+            if discovered_relaxed:
+                discovered = discovered_relaxed
+                affordable = [h for h in discovered if float(h.get("price_per_night", 0) or 0) <= target_max * 1.15]
 
         if discovered:
             for item in discovered:
                 item.setdefault("latitude", dest_lat)
                 item.setdefault("longitude", dest_lon)
-            affordable = [h for h in discovered if float(h.get("price_per_night", 0) or 0) <= target_max * 1.15]
             if affordable:
                 if style_low == "budget":
                     chosen = min(affordable, key=lambda x: (float(x["price_per_night"]), -float(x["safety_score"])))

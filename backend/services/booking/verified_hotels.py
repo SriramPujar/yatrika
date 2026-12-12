@@ -924,11 +924,13 @@ def search_csv_hotels_for_city(
     min_rating: float = 3.5,
     min_safety: float = 8.5,
     exclude_terms: Optional[List[str]] = None,
+    max_price: Optional[float] = None,
 ) -> List[Dict[str, Any]]:
     """
     Shared strict city-matched & deduplicated query over the 150k Indian accommodations CSV.
     Rejects generic state/country rows (e.g. 'Karnataka', 'India') so hotels from other cities
     never leak into non-tourist destinations, and supports city renames (Ballari <-> Bellary).
+    When max_price is given, prioritizes properties within max_price * 1.15.
     """
     variants = get_city_search_variants(dest)
     if not variants or not CSV_HOTELS_PATH.exists():
@@ -942,9 +944,11 @@ def search_csv_hotels_for_city(
         "boarding", "yatri niwas",
     ]
 
-    results: List[Dict[str, Any]] = []
+    affordable_results: List[Dict[str, Any]] = []
+    other_results: List[Dict[str, Any]] = []
     seen_keys = set()
     dest_clean = re.sub(r"\s*\([^)]*\)", "", str(dest).split(",")[0].strip()) or variants[0].title()
+    price_cap = (float(max_price) * 1.15) if max_price is not None else None
 
     try:
         with open(CSV_HOTELS_PATH, "r", encoding="utf-8") as f:
@@ -979,7 +983,7 @@ def search_csv_hotels_for_city(
                     continue
 
                 seen_keys.add(dedup_key)
-                results.append({
+                item = {
                     "name": prop.title(),
                     "type": str(row.get("tier") or "Hotel").title(),
                     "tier": str(row.get("tier") or "Hotel").title(),
@@ -993,13 +997,25 @@ def search_csv_hotels_for_city(
                     "amenities": ["Free WiFi", "AC", "Room Service", "Daily Housekeeping"],
                     "badge": f"Verified {str(row.get('tier') or 'Commercial').title()} Hotel",
                     "last_verified": str(row.get("last_verified") or "").strip() or "2026-01-15",
-                })
-                if len(results) >= max_results:
-                    break
+                }
+                if price_cap is not None:
+                    if price <= price_cap:
+                        affordable_results.append(item)
+                        if len(affordable_results) >= max_results:
+                            break
+                    elif len(other_results) < max_results:
+                        other_results.append(item)
+                else:
+                    affordable_results.append(item)
+                    if len(affordable_results) >= max_results:
+                        break
     except Exception:
         return []
 
-    return results
+    if affordable_results:
+        return affordable_results[:max_results]
+    other_results.sort(key=lambda h: float(h.get("price_per_night") or 99999))
+    return other_results[:max_results]
 
 
 KNOWN_NAME_MAP = {
@@ -1213,6 +1229,7 @@ def discover_verified_hotels_for_city(
     min_rating: float = 3.5,
     min_safety: float = 8.5,
     exclude_terms: Optional[List[str]] = None,
+    max_price: Optional[float] = None,
 ) -> List[Dict[str, Any]]:
     """
     Unified, strictly city-scoped, deduplicated hotel discovery across:
@@ -1277,6 +1294,7 @@ def discover_verified_hotels_for_city(
             min_rating=min_rating,
             min_safety=min_safety,
             exclude_terms=exclude_terms,
+            max_price=max_price,
         )
         for h in csv_list:
             _add_hotel(h, h.get("tier") or "Verified Hotel")
